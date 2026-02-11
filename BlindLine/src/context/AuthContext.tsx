@@ -1,14 +1,16 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-
-interface User {
-  id: string;
-  email: string;
-  fullName: string;
-  userType: 'traveler' | 'volunteer';
-}
+import {
+  AuthUser,
+  SignUpData,
+  signIn as authSignIn,
+  signUp as authSignUp,
+  signOut as authSignOut,
+  getCurrentUser,
+  onAuthStateChange
+} from '@/lib/authService';
 
 interface AuthContextType {
-  user: User | null;
+  user: AuthUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -16,52 +18,72 @@ interface AuthContextType {
   signOut: () => Promise<void>;
 }
 
-interface SignUpData {
-  email: string;
-  password: string;
-  fullName: string;
-  phone: string;
-  userType: 'traveler' | 'volunteer';
-}
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check for existing session on app load
-    checkAuthState();
-  }, []);
+    let mounted = true;
 
-  const checkAuthState = async () => {
-    try {
-      // Simulate checking for stored auth token
-      // Replace with actual token/session check
-      await new Promise(resolve => setTimeout(resolve, 500));
-      setUser(null); // No stored session
-    } catch (error) {
-      console.error('Auth state check failed:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    // Check for existing session on app load
+    const checkAuthState = async () => {
+      try {
+        const currentUser = await getCurrentUser();
+        if (mounted) {
+          setUser(currentUser);
+        }
+      } catch (error) {
+        console.error('Auth state check failed:', error);
+        if (mounted) {
+          setUser(null);
+        }
+      } finally {
+        if (mounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    // Set up auth state listener
+    const { data: { subscription } } = onAuthStateChange(async (event, session) => {
+      console.log('Auth event:', event, session?.user?.email);
+
+      if (mounted) {
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          if (session?.user) {
+            try {
+              const currentUser = await getCurrentUser();
+              setUser(currentUser);
+            } catch (error) {
+              console.error('Error getting current user:', error);
+              setUser(null);
+            }
+          }
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+        }
+
+        setIsLoading(false);
+      }
+    });
+
+    checkAuthState();
+
+    return () => {
+      mounted = false;
+      subscription?.unsubscribe();
+    };
+  }, []);
 
   const signIn = async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      // Simulate API call - replace with actual authentication
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Mock user data
-      setUser({
-        id: '1',
-        email,
-        fullName: 'Test User',
-        userType: 'traveler',
-      });
+      const { user: authUser } = await authSignIn(email, password);
+      setUser(authUser);
     } catch (error) {
+      setUser(null);
       throw error;
     } finally {
       setIsLoading(false);
@@ -71,16 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = async (data: SignUpData) => {
     setIsLoading(true);
     try {
-      // Simulate API call - replace with actual registration
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      setUser({
-        id: '1',
-        email: data.email,
-        fullName: data.fullName,
-        userType: data.userType,
-      });
+      const { user: authUser } = await authSignUp(data);
+      setUser(authUser);
     } catch (error) {
+      setUser(null);
       throw error;
     } finally {
       setIsLoading(false);
@@ -90,10 +106,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     setIsLoading(true);
     try {
-      // Simulate API call - replace with actual sign out
-      await new Promise(resolve => setTimeout(resolve, 500));
+      await authSignOut();
       setUser(null);
     } catch (error) {
+      console.error('Sign out error:', error);
+      // Force sign out locally even if server call fails
+      setUser(null);
       throw error;
     } finally {
       setIsLoading(false);

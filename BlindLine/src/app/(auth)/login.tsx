@@ -6,15 +6,19 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { Link, router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
+import { resetPassword } from '@/lib/authService';
 
 export default function LoginScreen() {
   const colorScheme = useColorScheme();
+  const { signIn } = useAuth();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
   const bgColor = Colors[colorScheme ?? 'light'].background;
@@ -24,13 +28,79 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      Alert.alert('Error', 'Please enter your email address first');
+      return;
+    }
+
+    try {
+      await resetPassword(email.trim());
+      Alert.alert(
+        'Password Reset Sent',
+        'Check your email for password reset instructions.',
+        [{ text: 'OK' }]
+      );
+    } catch (error: any) {
+      console.error('Reset password error:', error);
+      Alert.alert('Error', 'Failed to send password reset email. Please try again.');
+    }
+  };
+
   const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Please enter both email and password');
+      return;
+    }
+
     setIsLoading(true);
-    // Simulate login - replace with actual authentication logic
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await signIn(email, password);
+      // Navigation is handled by the auth state change in AuthContext
       router.replace('/(tabs)');
-    }, 1000);
+    } catch (error: any) {
+      console.error('Login error:', error);
+
+      if (error.message?.includes('Please check your email and click the confirmation link')) {
+        Alert.alert(
+          'Email Not Confirmed',
+          'Please check your email and click the confirmation link to activate your account.',
+          [
+            {
+              text: 'Resend Email',
+              onPress: async () => {
+                try {
+                  const { resendConfirmation } = await import('@/lib/authService');
+                  await resendConfirmation(email);
+                  Alert.alert('Email Sent', 'Confirmation email sent. Please check your inbox.');
+                } catch (resendError) {
+                  Alert.alert('Error', 'Failed to resend confirmation email.');
+                }
+              },
+            },
+            {
+              text: 'OK',
+              style: 'cancel',
+            },
+          ]
+        );
+        return;
+      }
+
+      let errorMessage = 'Login failed. Please try again.';
+
+      if (error.message?.includes('Invalid login credentials') || error.message?.includes('Invalid email or password')) {
+        errorMessage = 'Invalid email or password. Please check your credentials.';
+      } else if (error.message?.includes('Too many requests')) {
+        errorMessage = 'Too many login attempts. Please try again later.';
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('Login Failed', errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -114,6 +184,7 @@ export default function LoginScreen() {
             {/* Forgot Password */}
             <TouchableOpacity
               style={styles.forgotPassword}
+              onPress={handleForgotPassword}
               accessibilityLabel="Forgot password"
             >
               <Text style={[styles.forgotPasswordText, { color: tintColor }]}>

@@ -172,6 +172,14 @@ export default function TabLayout() {
           headerRight: () => <UserProfileButton />,
         }}
       />
+      <Tabs.Screen
+        name="volunteer"
+        options={{
+          title: 'Help',
+          tabBarIcon: ({ color }) => <TabBarIcon name="heart" color={color} />,
+          headerRight: () => <UserProfileButton />,
+        }}
+      />
     </Tabs>
   );
 }

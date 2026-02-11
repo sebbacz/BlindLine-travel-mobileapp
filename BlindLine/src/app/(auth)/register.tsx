@@ -6,15 +6,18 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { Link, router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 
 export default function RegisterScreen() {
   const colorScheme = useColorScheme();
+  const { signUp } = useAuth();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
 
@@ -28,12 +31,102 @@ export default function RegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
 
   const handleRegister = async () => {
+    // Validation
+    if (!userType) {
+      Alert.alert('Error', 'Please select whether you are a traveler or volunteer');
+      return;
+    }
+
+    if (!fullName.trim()) {
+      Alert.alert('Error', 'Please enter your full name');
+      return;
+    }
+
+    if (!email.trim()) {
+      Alert.alert('Error', 'Please enter your email address');
+      return;
+    }
+
+    if (!password) {
+      Alert.alert('Error', 'Please enter a password');
+      return;
+    }
+
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters long');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      Alert.alert('Error', 'Passwords do not match');
+      return;
+    }
+
     setIsLoading(true);
-    // Simulate registration - replace with actual authentication logic
-    setTimeout(() => {
+    try {
+      await signUp({
+        email: email.trim(),
+        password,
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        userType,
+      });
+
+      Alert.alert(
+        'Registration Successful!',
+        'Welcome to BlindLine! You can now start using the app.',
+        [
+          {
+            text: 'Continue',
+            onPress: () => router.replace('/(tabs)'),
+          },
+        ]
+      );
+    } catch (error: any) {
+      console.error('Registration error:', error);
+
+      if (error.message === 'CONFIRMATION_REQUIRED') {
+        Alert.alert(
+          'Check Your Email',
+          'We sent you a confirmation email. Please click the link in your email to activate your account, then try signing in.',
+          [
+            {
+              text: 'Resend Email',
+              onPress: async () => {
+                try {
+                  const { resendConfirmation } = await import('@/lib/authService');
+                  await resendConfirmation(email.trim());
+                  Alert.alert('Email Sent', 'Confirmation email sent again. Please check your inbox.');
+                } catch (resendError) {
+                  Alert.alert('Error', 'Failed to resend confirmation email.');
+                }
+              },
+            },
+            {
+              text: 'Go to Login',
+              onPress: () => router.push('/(auth)/login'),
+            },
+          ]
+        );
+        return;
+      }
+
+      let errorMessage = 'Registration failed. Please try again.';
+
+      if (error.message?.includes('User already registered')) {
+        errorMessage = 'An account with this email already exists. Please sign in instead.';
+      } else if (error.message?.includes('Invalid email')) {
+        errorMessage = 'Please enter a valid email address.';
+      } else if (error.message?.includes('Password')) {
+        errorMessage = 'Password must be at least 6 characters long.';
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('Registration Failed', errorMessage);
+    } finally {
       setIsLoading(false);
-      router.replace('/(tabs)');
-    }, 1000);
+    }
   };
 
   return (
@@ -199,6 +292,7 @@ export default function RegisterScreen() {
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  autoComplete="new-password"
                   value={password}
                   onChangeText={setPassword}
                   accessibilityLabel="Password input field"
@@ -228,6 +322,7 @@ export default function RegisterScreen() {
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   accessibilityLabel="Confirm password input field"

@@ -3,6 +3,7 @@ import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { router } from 'expo-router';
 
 export default function HomeScreen() {
   const colorScheme = useColorScheme();
@@ -56,6 +57,7 @@ export default function HomeScreen() {
 
           <TouchableOpacity
             style={[styles.actionCard, { borderColor: '#4CAF50' }]}
+            onPress={() => router.push('/volunteer/onboarding')}
             accessibilityRole="button"
             accessibilityLabel="I want to volunteer. Tap to help someone travel safely"
             accessibilityHint="Opens volunteer registration"
