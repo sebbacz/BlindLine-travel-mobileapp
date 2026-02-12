@@ -20,4 +20,3 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "BlindLineMobile"
-include(":app")

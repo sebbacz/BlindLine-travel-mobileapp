@@ -1,0 +1,19 @@
+build/reports/
+
+
+# Claude
+CLAUDE.md
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Gradle
+.gradle/
+build/
+local.properties
+
+# OS
+.DS_Store
+Thumbs.db
