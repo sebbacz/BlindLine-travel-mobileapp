@@ -11,7 +11,8 @@ import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 
 export default function RegisterScreen() {
   const colorScheme = useColorScheme();
@@ -19,21 +20,38 @@ export default function RegisterScreen() {
   const textColor = Colors[colorScheme ?? 'light'].text;
 
   const [userType, setUserType] = useState<'traveler' | 'volunteer' | null>(null);
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { signUp, isLoading } = useAuth();
 
   const handleRegister = async () => {
-    setIsLoading(true);
-    // Simulate registration - replace with actual authentication logic
-    setTimeout(() => {
-      setIsLoading(false);
-      router.replace('/(tabs)');
-    }, 1000);
+    if (!userType) {
+      setError('Please select a user type.');
+      return;
+    }
+    if (!email || !password) {
+      setError('Please fill in all required fields.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    setError(null);
+    try {
+      await signUp({ email, password, phone, userType });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Registration failed';
+      setError(message);
+    }
   };
 
   return (
@@ -133,24 +151,6 @@ export default function RegisterScreen() {
 
           {/* Registration Form */}
           <View style={styles.formSection}>
-            {/* Full Name Input */}
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Full Name</Text>
-              <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
-                <FontAwesome name="user" size={18} color="#999" style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: textColor }]}
-                  placeholder="Enter your full name"
-                  placeholderTextColor="#999"
-                  autoCapitalize="words"
-                  autoComplete="name"
-                  value={fullName}
-                  onChangeText={setFullName}
-                  accessibilityLabel="Full name input field"
-                />
-              </View>
-            </View>
-
             {/* Email Input */}
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Email</Text>
@@ -234,6 +234,11 @@ export default function RegisterScreen() {
                 />
               </View>
             </View>
+
+            {/* Error Message */}
+            {error && (
+              <Text style={styles.errorText}>{error}</Text>
+            )}
 
             {/* Terms and Conditions */}
             <View style={styles.termsContainer}>
@@ -381,6 +386,11 @@ const styles = StyleSheet.create({
   },
   eyeButton: {
     padding: 8,
+  },
+  errorText: {
+    color: '#E53935',
+    fontSize: 14,
+    marginBottom: 8,
   },
   termsContainer: {
     marginTop: 8,

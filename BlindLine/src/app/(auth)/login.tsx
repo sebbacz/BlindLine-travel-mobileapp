@@ -11,26 +11,32 @@ import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 
 export default function LoginScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
-  const bgColor = Colors[colorScheme ?? 'light'].background;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { signIn, isLoading } = useAuth();
 
   const handleLogin = async () => {
-    setIsLoading(true);
-    // Simulate login - replace with actual authentication logic
-    setTimeout(() => {
-      setIsLoading(false);
-      router.replace('/(tabs)');
-    }, 1000);
+    if (!email || !password) {
+      setError('Please fill in all fields.');
+      return;
+    }
+    setError(null);
+    try {
+      await signIn(email, password);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Login failed';
+      setError(message);
+    }
   };
 
   return (
@@ -110,6 +116,11 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* Error Message */}
+            {error && (
+              <Text style={styles.errorText}>{error}</Text>
+            )}
 
             {/* Forgot Password */}
             <TouchableOpacity
@@ -255,6 +266,11 @@ const styles = StyleSheet.create({
   },
   eyeButton: {
     padding: 8,
+  },
+  errorText: {
+    color: '#E53935',
+    fontSize: 14,
+    marginBottom: 8,
   },
   forgotPassword: {
     alignSelf: 'flex-end',

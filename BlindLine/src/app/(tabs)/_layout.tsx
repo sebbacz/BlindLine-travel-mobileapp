@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Link, Tabs, router } from 'expo-router';
+import { Link, Tabs } from 'expo-router';
 import { Pressable, Modal, TouchableOpacity, StyleSheet, View as RNView, Text as RNText } from 'react-native';
 
 import Colors from '@/constants/Colors';
@@ -27,7 +27,6 @@ function UserProfileButton() {
   const handleLogout = async () => {
     setShowMenu(false);
     await signOut();
-    router.replace('/(auth)/login');
   };
 
   return (
@@ -66,10 +65,7 @@ function UserProfileButton() {
                 <FontAwesome name="user" size={32} color="#fff" />
               </RNView>
               <RNText style={[styles.userName, { color: textColor }]}>
-                {user?.fullName || 'Guest User'}
-              </RNText>
-              <RNText style={[styles.userEmail, { color: textColor }]}>
-                {user?.email || 'guest@example.com'}
+                {user?.email || 'Guest User'}
               </RNText>
               <RNView style={[styles.userTypeBadge, {
                 backgroundColor: user?.userType === 'volunteer' ? '#4CAF5020' : `${tintColor}20`

@@ -1,10 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { supabase } from '@/lib/supabase';
+
+type UserType = 'traveler' | 'volunteer';
 
 interface User {
   id: string;
-  email: string;
-  fullName: string;
-  userType: 'traveler' | 'volunteer';
+  email: string | null;
+  phone: string | null;
+  userType: UserType;
 }
 
 interface AuthContextType {
@@ -16,88 +19,139 @@ interface AuthContextType {
   signOut: () => Promise<void>;
 }
 
-interface SignUpData {
+export interface SignUpData {
   email: string;
   password: string;
-  fullName: string;
   phone: string;
   userType: 'traveler' | 'volunteer';
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+async function fetchUserProfile(authUserId: string): Promise<User | null> {
+  const { data: userData, error: userError } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', authUserId)
+    .maybeSingle();
+
+  if (userError) {
+    console.error('Failed to fetch user profile:', userError);
+    return null;
+  }
+
+  if (!userData) {
+    // Auth user exists but public.users row is missing (e.g. partial signup)
+    console.warn('No users row found for auth user:', authUserId);
+    return null;
+  }
+
+  // Determine user type by checking which profile table has a row
+  const { data: vipProfile } = await supabase
+    .from('vip_profile')
+    .select('id')
+    .eq('user_id', authUserId)
+    .maybeSingle();
+
+  const userType: UserType = vipProfile ? 'traveler' : 'volunteer';
+
+  return {
+    id: userData.id,
+    email: userData.email,
+    phone: userData.phone,
+    userType,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check for existing session on app load
-    checkAuthState();
-  }, []);
+    // Check for existing session on mount
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        fetchUserProfile(session.user.id).then((profile) => {
+          setUser(profile);
+          setIsLoading(false);
+        });
+      } else {
+        setIsLoading(false);
+      }
+    });
 
-  const checkAuthState = async () => {
-    try {
-      // Simulate checking for stored auth token
-      // Replace with actual token/session check
-      await new Promise(resolve => setTimeout(resolve, 500));
-      setUser(null); // No stored session
-    } catch (error) {
-      console.error('Auth state check failed:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        if (session) {
+          const profile = await fetchUserProfile(session.user.id);
+          setUser(profile);
+        } else {
+          setUser(null);
+        }
+        setIsLoading(false);
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const signIn = async (email: string, password: string) => {
     setIsLoading(true);
-    try {
-      // Simulate API call - replace with actual authentication
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Mock user data
-      setUser({
-        id: '1',
-        email,
-        fullName: 'Test User',
-        userType: 'traveler',
-      });
-    } catch (error) {
-      throw error;
-    } finally {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
       setIsLoading(false);
+      throw error;
     }
+    // onAuthStateChange handles setting the user
   };
 
   const signUp = async (data: SignUpData) => {
     setIsLoading(true);
     try {
-      // Simulate API call - replace with actual registration
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      setUser({
-        id: '1',
+      // Step 1: Create auth user
+      const { data: authData, error: authError } = await supabase.auth.signUp({
         email: data.email,
-        fullName: data.fullName,
-        userType: data.userType,
+        password: data.password,
       });
+
+      if (authError || !authData.user) {
+        throw authError || new Error('Sign up failed');
+      }
+
+      const userId = authData.user.id;
+
+      // Step 2: Insert into public.users
+      const { error: userInsertError } = await supabase
+        .from('users')
+        .insert({ id: userId, email: data.email, phone: data.phone || null });
+
+      if (userInsertError) throw userInsertError;
+
+      // Step 3: Insert into the appropriate profile table
+      if (data.userType === 'traveler') {
+        const { error: profileError } = await supabase
+          .from('vip_profile')
+          .insert({ user_id: userId });
+        if (profileError) throw profileError;
+      } else {
+        const { error: profileError } = await supabase
+          .from('volunteer_profile')
+          .insert({ user_id: userId });
+        if (profileError) throw profileError;
+      }
+
+      // onAuthStateChange handles setting the user
     } catch (error) {
-      throw error;
-    } finally {
       setIsLoading(false);
+      throw error;
     }
   };
 
   const signOut = async () => {
-    setIsLoading(true);
-    try {
-      // Simulate API call - replace with actual sign out
-      await new Promise(resolve => setTimeout(resolve, 500));
-      setUser(null);
-    } catch (error) {
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    // onAuthStateChange handles clearing the user
   };
 
   return (
