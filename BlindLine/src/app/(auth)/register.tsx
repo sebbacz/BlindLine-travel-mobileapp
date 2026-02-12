@@ -6,20 +6,20 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { Link, router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 
 export default function RegisterScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
 
-  const [userType, setUserType] = useState<'traveler' | 'volunteer' | null>(null);
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -27,13 +27,53 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
+  const { signUp } = useAuth();
+
+  const validateForm = () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Please fill in email and password');
+      return false;
+    }
+
+    if (password !== confirmPassword) {
+      Alert.alert('Error', 'Passwords do not match');
+      return false;
+    }
+
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters long');
+      return false;
+    }
+
+    return true;
+  };
+
   const handleRegister = async () => {
+    if (!validateForm()) return;
+
     setIsLoading(true);
-    // Simulate registration - replace with actual authentication logic
-    setTimeout(() => {
+    try {
+      await signUp({
+        email,
+        password,
+        phone: phone || undefined,
+      });
+
+      Alert.alert(
+        'Registration Successful',
+        'Please check your email to verify your account.',
+        [
+          {
+            text: 'OK',
+            onPress: () => router.replace('/(auth)/login'),
+          },
+        ]
+      );
+    } catch (error: any) {
+      Alert.alert('Registration Failed', error.message || 'An error occurred during registration');
+    } finally {
       setIsLoading(false);
-      router.replace('/(tabs)');
-    }, 1000);
+    }
   };
 
   return (
@@ -73,83 +113,8 @@ export default function RegisterScreen() {
             <Text style={styles.formSubtitle}>Join the BlindLine community</Text>
           </View>
 
-          {/* User Type Selection */}
-          <View style={styles.userTypeSection}>
-            <Text style={styles.inputLabel}>I am registering as:</Text>
-            <View style={styles.userTypeButtons}>
-              <TouchableOpacity
-                style={[
-                  styles.userTypeButton,
-                  userType === 'traveler' && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
-                ]}
-                onPress={() => setUserType('traveler')}
-                accessibilityRole="button"
-                accessibilityState={{ selected: userType === 'traveler' }}
-                accessibilityLabel="Register as a traveler who needs assistance"
-              >
-                <FontAwesome
-                  name="eye-slash"
-                  size={24}
-                  color={userType === 'traveler' ? tintColor : '#999'}
-                />
-                <Text
-                  style={[
-                    styles.userTypeText,
-                    userType === 'traveler' && { color: tintColor, fontWeight: '600' },
-                  ]}
-                >
-                  Traveler
-                </Text>
-                <Text style={styles.userTypeSubtext}>I need assistance</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.userTypeButton,
-                  userType === 'volunteer' && { borderColor: '#4CAF50', backgroundColor: 'rgba(76, 175, 80, 0.1)' },
-                ]}
-                onPress={() => setUserType('volunteer')}
-                accessibilityRole="button"
-                accessibilityState={{ selected: userType === 'volunteer' }}
-                accessibilityLabel="Register as a volunteer to help travelers"
-              >
-                <FontAwesome
-                  name="heart"
-                  size={24}
-                  color={userType === 'volunteer' ? '#4CAF50' : '#999'}
-                />
-                <Text
-                  style={[
-                    styles.userTypeText,
-                    userType === 'volunteer' && { color: '#4CAF50', fontWeight: '600' },
-                  ]}
-                >
-                  Volunteer
-                </Text>
-                <Text style={styles.userTypeSubtext}>I want to help</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
           {/* Registration Form */}
           <View style={styles.formSection}>
-            {/* Full Name Input */}
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Full Name</Text>
-              <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
-                <FontAwesome name="user" size={18} color="#999" style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, { color: textColor }]}
-                  placeholder="Enter your full name"
-                  placeholderTextColor="#999"
-                  autoCapitalize="words"
-                  autoComplete="name"
-                  value={fullName}
-                  onChangeText={setFullName}
-                  accessibilityLabel="Full name input field"
-                />
-              </View>
-            </View>
 
             {/* Email Input */}
             <View style={styles.inputContainer}>
@@ -249,10 +214,10 @@ export default function RegisterScreen() {
             <TouchableOpacity
               style={[
                 styles.registerButton,
-                { backgroundColor: userType === 'volunteer' ? '#4CAF50' : tintColor },
+                { backgroundColor: tintColor },
               ]}
               onPress={handleRegister}
-              disabled={isLoading || !userType}
+              disabled={isLoading}
               accessibilityRole="button"
               accessibilityLabel="Create your account"
             >

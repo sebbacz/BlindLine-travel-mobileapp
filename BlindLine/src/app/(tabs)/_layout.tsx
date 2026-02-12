@@ -18,7 +18,7 @@ function TabBarIcon(props: {
 
 function UserProfileButton() {
   const colorScheme = useColorScheme();
-  const { user, signOut } = useAuth();
+  const { user, signOut, userType } = useAuth();
   const [showMenu, setShowMenu] = useState(false);
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
@@ -66,23 +66,23 @@ function UserProfileButton() {
                 <FontAwesome name="user" size={32} color="#fff" />
               </RNView>
               <RNText style={[styles.userName, { color: textColor }]}>
-                {user?.fullName || 'Guest User'}
+                {user?.email?.split('@')[0] || 'Guest User'}
               </RNText>
               <RNText style={[styles.userEmail, { color: textColor }]}>
                 {user?.email || 'guest@example.com'}
               </RNText>
               <RNView style={[styles.userTypeBadge, {
-                backgroundColor: user?.userType === 'volunteer' ? '#4CAF5020' : `${tintColor}20`
+                backgroundColor: userType === 'volunteer' ? '#4CAF5020' : `${tintColor}20`
               }]}>
                 <FontAwesome
-                  name={user?.userType === 'volunteer' ? 'heart' : 'eye-slash'}
+                  name={userType === 'volunteer' ? 'heart' : 'eye-slash'}
                   size={12}
-                  color={user?.userType === 'volunteer' ? '#4CAF50' : tintColor}
+                  color={userType === 'volunteer' ? '#4CAF50' : tintColor}
                 />
                 <RNText style={[styles.userTypeText, {
-                  color: user?.userType === 'volunteer' ? '#4CAF50' : tintColor
+                  color: userType === 'volunteer' ? '#4CAF50' : tintColor
                 }]}>
-                  {user?.userType === 'volunteer' ? 'Volunteer' : 'Traveler'}
+                  {userType === 'volunteer' ? 'Volunteer' : 'VIP'}
                 </RNText>
               </RNView>
             </RNView>
