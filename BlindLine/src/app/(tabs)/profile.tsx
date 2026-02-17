@@ -211,61 +211,79 @@ export default function ProfileScreen() {
 
         {/* Profile Info Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Profile Information</Text>
-
-          {/* Email (read-only) */}
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Email</Text>
-            <Text style={styles.fieldValue}>{user?.email || '-'}</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Profile Information</Text>
+            {!isEditingProfile ? (
+              <TouchableOpacity
+                onPress={() => setIsEditingProfile(true)}
+                accessibilityLabel="Edit profile information"
+              >
+                <FontAwesome name="pencil" size={16} color={tintColor} />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={() => {
+                  setIsEditingProfile(false);
+                  setEmail(user?.email ?? '');
+                  setPhone(user?.phone ?? '');
+                }}
+                accessibilityLabel="Cancel editing"
+              >
+                <Text style={[styles.cancelText, { color: '#E53935' }]}>Cancel</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
-          {/* Phone (editable) */}
+          {/* Email */}
           <View style={styles.fieldContainer}>
-            <View style={styles.fieldHeader}>
-              <Text style={styles.fieldLabel}>Phone</Text>
-              {!isEditingPhone && (
-                <TouchableOpacity
-                  onPress={() => setIsEditingPhone(true)}
-                  accessibilityLabel="Edit phone number"
-                >
-                  <FontAwesome name="pencil" size={16} color={tintColor} />
-                </TouchableOpacity>
-              )}
-            </View>
-            {isEditingPhone ? (
-              <View style={styles.editRow}>
-                <TextInput
-                  style={[styles.fieldInput, { color: textColor, borderColor: tintColor, flex: 1 }]}
-                  value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
-                  placeholder="Enter phone number"
-                  placeholderTextColor="#999"
-                  accessibilityLabel="Phone input"
-                />
-                <TouchableOpacity
-                  style={[styles.smallButton, { backgroundColor: tintColor }]}
-                  onPress={handleSavePhone}
-                  disabled={isSavingPhone}
-                  accessibilityLabel="Save phone"
-                >
-                  <Text style={styles.smallButtonText}>{isSavingPhone ? '...' : 'Save'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.smallButton, { backgroundColor: '#88888830' }]}
-                  onPress={() => {
-                    setIsEditingPhone(false);
-                    setPhone(user?.phone ?? '');
-                  }}
-                  accessibilityLabel="Cancel"
-                >
-                  <Text style={[styles.smallButtonText, { color: textColor }]}>Cancel</Text>
-                </TouchableOpacity>
-              </View>
+            <Text style={styles.fieldLabel}>Email</Text>
+            {isEditingProfile ? (
+              <TextInput
+                style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="Enter email"
+                placeholderTextColor="#999"
+                accessibilityLabel="Email input"
+              />
+            ) : (
+              <Text style={styles.fieldValue}>{user?.email || '-'}</Text>
+            )}
+          </View>
+
+          {/* Phone */}
+          <View style={styles.fieldContainer}>
+            <Text style={styles.fieldLabel}>Phone</Text>
+            {isEditingProfile ? (
+              <TextInput
+                style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                placeholder="Enter phone number"
+                placeholderTextColor="#999"
+                accessibilityLabel="Phone input"
+              />
             ) : (
               <Text style={styles.fieldValue}>{user?.phone || 'Not set'}</Text>
             )}
           </View>
+
+          {isEditingProfile && (
+            <TouchableOpacity
+              style={[styles.saveButton, { backgroundColor: tintColor }]}
+              onPress={handleSaveProfile}
+              disabled={isSavingProfile}
+              accessibilityRole="button"
+              accessibilityLabel="Save profile changes"
+            >
+              <Text style={styles.saveButtonText}>
+                {isSavingProfile ? 'Saving...' : 'Save Changes'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Traveler Preferences */}
@@ -465,18 +483,22 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(128, 128, 128, 0.2)',
     padding: 16,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 16,
-  },
-  fieldContainer: {
-    marginBottom: 16,
-  },
-  fieldHeader: {
+  sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  cancelText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  fieldContainer: {
+    marginBottom: 16,
   },
   fieldLabel: {
     fontSize: 13,
@@ -488,28 +510,12 @@ const styles = StyleSheet.create({
   fieldValue: {
     fontSize: 16,
   },
-  editRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-  },
   fieldInput: {
     fontSize: 16,
     borderWidth: 1.5,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-  },
-  smallButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  smallButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
   },
   prefGroupLabel: {
     fontSize: 15,
