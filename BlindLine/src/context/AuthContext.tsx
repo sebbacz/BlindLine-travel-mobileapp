@@ -8,6 +8,7 @@ interface User {
   email: string | null;
   phone: string | null;
   userType: UserType;
+  onboardingCompleted: boolean;
 }
 
 interface AuthContextType {
@@ -17,6 +18,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (data: SignUpData) => Promise<void>;
   signOut: () => Promise<void>;
+  setOnboardingCompleted: () => void;
 }
 
 export interface SignUpData {
@@ -49,17 +51,19 @@ async function fetchUserProfile(authUserId: string): Promise<User | null> {
   // Determine user type by checking which profile table has a row
   const { data: vipProfile } = await supabase
     .from('vip_profile')
-    .select('id')
+    .select('id, preferences')
     .eq('user_id', authUserId)
     .maybeSingle();
 
   const userType: UserType = vipProfile ? 'traveler' : 'volunteer';
+  const onboardingCompleted = userType === 'volunteer' || (vipProfile?.preferences != null);
 
   return {
     id: userData.id,
     email: userData.email,
     phone: userData.phone,
     userType,
+    onboardingCompleted,
   };
 }
 
@@ -148,6 +152,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const setOnboardingCompleted = () => {
+    setUser((prev) => prev ? { ...prev, onboardingCompleted: true } : prev);
+  };
+
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
@@ -163,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signUp,
         signOut,
+        setOnboardingCompleted,
       }}
     >
       {children}
