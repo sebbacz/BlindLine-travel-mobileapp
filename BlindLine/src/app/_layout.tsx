@@ -53,7 +53,7 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -61,13 +61,30 @@ function RootLayoutNav() {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
+    const inOnboardingGroup = segments[0] === '(onboarding)';
 
     if (!isAuthenticated && !inAuthGroup) {
-      router.replace('/(auth)/login');
+      // Not logged in → go to intro
+      router.replace('/(auth)');
     } else if (isAuthenticated && inAuthGroup) {
-      router.replace('/(tabs)');
+      // Logged in but still in auth screens → check onboarding
+      if (user?.userType === 'traveler' && !user.onboardingCompleted) {
+        router.replace('/(onboarding)/welcome');
+      } else {
+        router.replace('/(tabs)');
+      }
+    } else if (isAuthenticated && inOnboardingGroup) {
+      // In onboarding screens → redirect out if not needed
+      if (user?.userType !== 'traveler' || user.onboardingCompleted) {
+        router.replace('/(tabs)');
+      }
+    } else if (isAuthenticated && !inOnboardingGroup && !inAuthGroup) {
+      // Authenticated, not in auth or onboarding → check if traveler needs onboarding
+      if (user?.userType === 'traveler' && !user.onboardingCompleted) {
+        router.replace('/(onboarding)/welcome');
+      }
     }
-  }, [isAuthenticated, isLoading, segments]);
+  }, [isAuthenticated, isLoading, segments, user?.onboardingCompleted]);
 
   if (isLoading) {
     return null;
@@ -77,6 +94,7 @@ function RootLayoutNav() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>
