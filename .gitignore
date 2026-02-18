@@ -1,5 +1,6 @@
 build/reports/
-
+build/reports/problems
+.idea/misc.xml
 
 # Claude
 #CLAUDE.md
@@ -17,3 +18,5 @@ local.properties
 # OS
 .DS_Store
 Thumbs.db
+.claude
+/BlindLine/node_modules

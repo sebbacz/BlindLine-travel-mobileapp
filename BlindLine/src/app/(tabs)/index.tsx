@@ -1,9 +1,8 @@
-import { StyleSheet, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
+import { StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-import { router } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 
 export default function HomeScreen() {
@@ -11,25 +10,7 @@ export default function HomeScreen() {
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const { user } = useAuth();
 
-  const handleRequestTrip = () => {
-    if (user?.userType === 'traveler') {
-      router.push('/request-trip');
-    } else {
-      Alert.alert(
-        'Traveler Account Required',
-        'You need to be logged in as a traveler to request a trip.',
-        [{ text: 'OK' }]
-      );
-    }
-  };
-
-  const handleBecomeVolunteer = () => {
-    Alert.alert(
-      'Already Logged In',
-      'To become a volunteer, please register a new account and select "Volunteer" as your user type.',
-      [{ text: 'OK' }]
-    );
-  };
+  const isTraveler = user?.userType === 'traveler';
 
   return (
     <ScrollView
@@ -50,52 +31,51 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.appName}>BlindLine</Text>
           <Text style={styles.tagline}>
-            Travel together, travel freely
-          </Text>
-          <Text style={styles.description}>
-            Connecting visually impaired travelers with volunteers for seamless train journeys across Belgium
+            {isTraveler
+              ? 'Your journey, our support'
+              : 'Make a difference today'}
           </Text>
         </View>
 
-        {/* Main Action Cards */}
+        {/* Role-specific Action Card */}
         <View style={styles.actionCardsContainer}>
-          <TouchableOpacity
-            style={[styles.actionCard, { borderColor: tintColor }]}
-            onPress={handleRequestTrip}
-            accessibilityRole="button"
-            accessibilityLabel="I need travel assistance. Tap to find a volunteer companion for your journey"
-            accessibilityHint="Opens the trip request form"
-          >
-            <View style={[styles.iconCircle, { backgroundColor: tintColor }]}>
-              <FontAwesome name="eye-slash" size={32} color="#fff" />
-            </View>
-            <Text style={styles.cardTitle}>I Need Assistance</Text>
-            <Text style={styles.cardDescription}>
-              Find a volunteer companion to travel with you on your train journey
-            </Text>
-            <View style={[styles.cardButton, { backgroundColor: tintColor }]}>
-              <Text style={styles.cardButtonText}>Request a Trip</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionCard, { borderColor: '#4CAF50' }]}
-            onPress={handleBecomeVolunteer}
-            accessibilityRole="button"
-            accessibilityLabel="I want to volunteer. Tap to help someone travel safely"
-            accessibilityHint="Opens volunteer registration"
-          >
-            <View style={[styles.iconCircle, { backgroundColor: '#4CAF50' }]}>
-              <FontAwesome name="heart" size={32} color="#fff" />
-            </View>
-            <Text style={styles.cardTitle}>I Want to Help</Text>
-            <Text style={styles.cardDescription}>
-              Volunteer your time to accompany a visually impaired traveler
-            </Text>
-            <View style={[styles.cardButton, { backgroundColor: '#4CAF50' }]}>
-              <Text style={styles.cardButtonText}>Become a Volunteer</Text>
-            </View>
-          </TouchableOpacity>
+          {isTraveler ? (
+            <TouchableOpacity
+              style={[styles.actionCard, { borderColor: tintColor }]}
+              accessibilityRole="button"
+              accessibilityLabel="I need travel assistance. Tap to find a volunteer companion for your journey"
+              accessibilityHint="Opens the trip request form"
+            >
+              <View style={[styles.iconCircle, { backgroundColor: tintColor }]}>
+                <FontAwesome name="eye-slash" size={32} color="#fff" />
+              </View>
+              <Text style={styles.cardTitle}>I Need Assistance</Text>
+              <Text style={styles.cardDescription}>
+                Find a volunteer companion to travel with you on your train journey
+              </Text>
+              <View style={[styles.cardButton, { backgroundColor: tintColor }]}>
+                <Text style={styles.cardButtonText}>Request a Trip</Text>
+              </View>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[styles.actionCard, { borderColor: '#4CAF50' }]}
+              accessibilityRole="button"
+              accessibilityLabel="I want to volunteer. Tap to help someone travel safely"
+              accessibilityHint="Opens available trips"
+            >
+              <View style={[styles.iconCircle, { backgroundColor: '#4CAF50' }]}>
+                <FontAwesome name="heart" size={32} color="#fff" />
+              </View>
+              <Text style={styles.cardTitle}>I Want to Help</Text>
+              <Text style={styles.cardDescription}>
+                Volunteer your time to accompany a visually impaired traveler
+              </Text>
+              <View style={[styles.cardButton, { backgroundColor: '#4CAF50' }]}>
+                <Text style={styles.cardButtonText}>View Available Trips</Text>
+              </View>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Quick Features */}
@@ -151,8 +131,6 @@ export default function HomeScreen() {
           </View>
         </View>
 
-
-
         {/* Partner Section */}
         <View style={styles.partnerSection}>
           <Text style={styles.partnerText}>
@@ -201,13 +179,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     opacity: 0.8,
     marginBottom: 12,
-  },
-  description: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
-    paddingHorizontal: 20,
-    opacity: 0.7,
   },
   actionCardsContainer: {
     gap: 16,
@@ -284,34 +255,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     opacity: 0.7,
     lineHeight: 20,
-  },
-  statsSection: {
-    marginTop: 30,
-    paddingVertical: 20,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
-  statItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statNumber: {
-    fontSize: 28,
-    fontWeight: 'bold',
-  },
-  statLabel: {
-    fontSize: 12,
-    opacity: 0.7,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: 'rgba(128, 128, 128, 0.3)',
   },
   partnerSection: {
     marginTop: 30,
