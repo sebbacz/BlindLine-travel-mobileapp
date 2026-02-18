@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Link, Tabs } from 'expo-router';
+import { Link, Tabs, Redirect } from 'expo-router';
 import { Pressable, Modal, TouchableOpacity, StyleSheet, View as RNView, Text as RNText } from 'react-native';
 
 import Colors from '@/constants/Colors';
@@ -129,15 +129,20 @@ function UserProfileButton() {
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const { user } = useAuth();
+
+  const isVolunteer = user?.userType === 'volunteer';
+  const volunteerColor = '#4CAF50';
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
+        tabBarActiveTintColor: isVolunteer ? volunteerColor : Colors[colorScheme ?? 'light'].tint,
         // Disable the static render of the header on web
         // to prevent a hydration error in React Navigation v6.
         headerShown: useClientOnlyValue(false, true),
       }}>
+      {/* Traveler Home - visible only for travelers */}
       <Tabs.Screen
         name="index"
         options={{
@@ -158,14 +163,51 @@ export default function TabLayout() {
             </Link>
           ),
           headerRight: () => <UserProfileButton />,
+          href: isVolunteer ? null : undefined, // Hide for volunteers
         }}
       />
+      {/* Traveler Trips - visible only for travelers */}
       <Tabs.Screen
         name="two"
         options={{
           title: 'My Trips',
           tabBarIcon: ({ color }) => <TabBarIcon name="road" color={color} />,
           headerRight: () => <UserProfileButton />,
+          href: isVolunteer ? null : undefined, // Hide for volunteers
+        }}
+      />
+      {/* Volunteer Home - visible only for volunteers */}
+      <Tabs.Screen
+        name="volunteer-home"
+        options={{
+          title: 'Find Trips',
+          tabBarIcon: ({ color }) => <TabBarIcon name="search" color={color} />,
+          headerLeft: () => (
+            <Link href="/modal" asChild>
+              <Pressable>
+                {({ pressed }) => (
+                  <FontAwesome
+                    name="info-circle"
+                    size={25}
+                    color={Colors[colorScheme ?? 'light'].text}
+                    style={{ marginLeft: 15, opacity: pressed ? 0.5 : 1 }}
+                  />
+                )}
+              </Pressable>
+            </Link>
+          ),
+          headerRight: () => <UserProfileButton />,
+          href: isVolunteer ? undefined : null, // Hide for travelers
+        }}
+      />
+      {/* Volunteer Trips - visible only for volunteers */}
+      <Tabs.Screen
+        name="volunteer-trips"
+        options={{
+          title: 'My Trips',
+          tabBarIcon: ({ color }) => <TabBarIcon name="heart" color={color} />,
+          headerRight: () => <UserProfileButton />,
+          href: isVolunteer ? undefined : null, // Hide for travelers
         }}
       />
     </Tabs>

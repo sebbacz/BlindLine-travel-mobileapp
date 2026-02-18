@@ -1,12 +1,35 @@
-import { StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
+import { StyleSheet, ScrollView, TouchableOpacity, Image, Alert } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
+import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 
 export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
+  const { user } = useAuth();
+
+  const handleRequestTrip = () => {
+    if (user?.userType === 'traveler') {
+      router.push('/request-trip');
+    } else {
+      Alert.alert(
+        'Traveler Account Required',
+        'You need to be logged in as a traveler to request a trip.',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
+  const handleBecomeVolunteer = () => {
+    Alert.alert(
+      'Already Logged In',
+      'To become a volunteer, please register a new account and select "Volunteer" as your user type.',
+      [{ text: 'OK' }]
+    );
+  };
 
   return (
     <ScrollView
@@ -38,6 +61,7 @@ export default function HomeScreen() {
         <View style={styles.actionCardsContainer}>
           <TouchableOpacity
             style={[styles.actionCard, { borderColor: tintColor }]}
+            onPress={handleRequestTrip}
             accessibilityRole="button"
             accessibilityLabel="I need travel assistance. Tap to find a volunteer companion for your journey"
             accessibilityHint="Opens the trip request form"
@@ -56,6 +80,7 @@ export default function HomeScreen() {
 
           <TouchableOpacity
             style={[styles.actionCard, { borderColor: '#4CAF50' }]}
+            onPress={handleBecomeVolunteer}
             accessibilityRole="button"
             accessibilityLabel="I want to volunteer. Tap to help someone travel safely"
             accessibilityHint="Opens volunteer registration"

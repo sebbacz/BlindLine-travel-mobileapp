@@ -50,6 +50,7 @@ export interface Database {
           user_id: string;
           experience: string | null;
           preferences: string | null;
+          is_available: boolean;
           created_at: string | null;
         };
         Insert: {
@@ -57,11 +58,13 @@ export interface Database {
           user_id: string;
           experience?: string | null;
           preferences?: string | null;
+          is_available?: boolean;
           created_at?: string | null;
         };
         Update: {
           experience?: string | null;
           preferences?: string | null;
+          is_available?: boolean;
         };
         Relationships: [];
       };
