@@ -1,0 +1,419 @@
+import { supabase } from '@/lib/supabase';
+import { TripStatus, MatchStatus } from '@/lib/database.types';
+
+export interface TripRequest {
+  id: string;
+  vip_user_id: string;
+  departure_station: string;
+  arrival_station: string;
+  departure_time: string;
+  status: TripStatus;
+  created_at: string | null;
+  // Joined fields
+  traveler_email?: string;
+  traveler_phone?: string;
+}
+
+export interface Match {
+  id: string;
+  trip_request_id: string;
+  volunteer_id: string;
+  matched_at: string | null;
+  status: MatchStatus;
+}
+
+export interface TripWithMatch extends TripRequest {
+  match?: Match & {
+    volunteer_email?: string;
+    volunteer_phone?: string;
+  };
+}
+
+export interface AvailableTripRequest extends TripRequest {
+  traveler_email: string;
+  traveler_phone: string | null;
+}
+
+// ==================== TRAVELER FUNCTIONS ====================
+
+/**
+ * Create a new trip request (for travelers)
+ */
+export async function createTripRequest(data: {
+  vipUserId: string;
+  departureStation: string;
+  arrivalStation: string;
+  departureTime: string;
+}): Promise<TripRequest> {
+  const { data: trip, error } = await supabase
+    .from('trip_request')
+    .insert({
+      vip_user_id: data.vipUserId,
+      departure_station: data.departureStation,
+      arrival_station: data.arrivalStation,
+      departure_time: data.departureTime,
+      status: 'PENDING' as TripStatus,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  return trip;
+}
+
+/**
+ * Get all trip requests for a specific traveler
+ */
+export async function getTravelerTrips(userId: string): Promise<TripWithMatch[]> {
+  const { data: trips, error } = await supabase
+    .from('trip_request')
+    .select('*')
+    .eq('vip_user_id', userId)
+    .order('departure_time', { ascending: false });
+
+  if (error) throw error;
+
+  // Fetch matches for these trips
+  const tripIds = trips.map(t => t.id);
+  const { data: matches } = await supabase
+    .from('matches')
+    .select('*')
+    .in('trip_request_id', tripIds);
+
+  // Get volunteer info for matches
+  const volunteerIds = matches?.map(m => m.volunteer_id) || [];
+  const { data: volunteers } = await supabase
+    .from('users')
+    .select('id, email, phone')
+    .in('id', volunteerIds);
+
+  // Combine data
+  return trips.map(trip => {
+    const match = matches?.find(m => m.trip_request_id === trip.id);
+    const volunteer = match ? volunteers?.find(v => v.id === match.volunteer_id) : null;
+    return {
+      ...trip,
+      match: match ? {
+        ...match,
+        volunteer_email: volunteer?.email || undefined,
+        volunteer_phone: volunteer?.phone || undefined,
+      } : undefined,
+    };
+  });
+}
+
+/**
+ * Cancel a trip request
+ */
+export async function cancelTripRequest(tripId: string): Promise<void> {
+  const { error } = await supabase
+    .from('trip_request')
+    .update({ status: 'CANCELED' as TripStatus })
+    .eq('id', tripId);
+
+  if (error) throw error;
+
+  // Also cancel any active matches
+  await supabase
+    .from('matches')
+    .update({ status: 'CANCELED' as MatchStatus })
+    .eq('trip_request_id', tripId)
+    .eq('status', 'ACTIVE');
+}
+
+// ==================== VOLUNTEER FUNCTIONS ====================
+
+/**
+ * Get all available (pending) trip requests for volunteers to browse
+ */
+export async function getAvailableTripRequests(): Promise<AvailableTripRequest[]> {
+  const { data: trips, error } = await supabase
+    .from('trip_request')
+    .select('*')
+    .eq('status', 'PENDING')
+    .gte('departure_time', new Date().toISOString())
+    .order('departure_time', { ascending: true });
+
+  if (error) throw error;
+
+  // Get traveler info
+  const travelerIds = trips.map(t => t.vip_user_id);
+  const { data: travelers } = await supabase
+    .from('users')
+    .select('id, email, phone')
+    .in('id', travelerIds);
+
+  return trips.map(trip => {
+    const traveler = travelers?.find(t => t.id === trip.vip_user_id);
+    return {
+      ...trip,
+      traveler_email: traveler?.email || 'Unknown',
+      traveler_phone: traveler?.phone || null,
+    };
+  });
+}
+
+/**
+ * Volunteer offers to help with a trip (creates a match)
+ */
+export async function offerHelpForTrip(tripId: string, volunteerId: string): Promise<Match> {
+  // First check if trip is still pending
+  const { data: trip, error: tripError } = await supabase
+    .from('trip_request')
+    .select('status')
+    .eq('id', tripId)
+    .single();
+
+  if (tripError) throw tripError;
+  if (trip.status !== 'PENDING') {
+    throw new Error('This trip is no longer available');
+  }
+
+  // Check if volunteer already has an active match for this trip
+  const { data: existingMatch } = await supabase
+    .from('matches')
+    .select('id')
+    .eq('trip_request_id', tripId)
+    .eq('volunteer_id', volunteerId)
+    .eq('status', 'ACTIVE')
+    .maybeSingle();
+
+  if (existingMatch) {
+    throw new Error('You have already offered help for this trip');
+  }
+
+  // Create the match
+  const { data: match, error: matchError } = await supabase
+    .from('matches')
+    .insert({
+      trip_request_id: tripId,
+      volunteer_id: volunteerId,
+      status: 'ACTIVE' as MatchStatus,
+    })
+    .select()
+    .single();
+
+  if (matchError) throw matchError;
+
+  // Update trip status to MATCHED
+  await supabase
+    .from('trip_request')
+    .update({ status: 'MATCHED' as TripStatus })
+    .eq('id', tripId);
+
+  return match;
+}
+
+/**
+ * Get all trips where the volunteer has offered help (active matches)
+ */
+export async function getVolunteerMatches(volunteerId: string): Promise<TripWithMatch[]> {
+  const { data: matches, error: matchError } = await supabase
+    .from('matches')
+    .select('*')
+    .eq('volunteer_id', volunteerId)
+    .order('matched_at', { ascending: false });
+
+  if (matchError) throw matchError;
+  if (!matches || matches.length === 0) return [];
+
+  // Get trip details
+  const tripIds = matches.map(m => m.trip_request_id);
+  const { data: trips } = await supabase
+    .from('trip_request')
+    .select('*')
+    .in('id', tripIds);
+
+  // Get traveler info
+  const travelerIds = trips?.map(t => t.vip_user_id) || [];
+  const { data: travelers } = await supabase
+    .from('users')
+    .select('id, email, phone')
+    .in('id', travelerIds);
+
+  return matches.map(match => {
+    const trip = trips?.find(t => t.id === match.trip_request_id);
+    const traveler = trip ? travelers?.find(u => u.id === trip.vip_user_id) : null;
+    return {
+      ...trip!,
+      traveler_email: traveler?.email || undefined,
+      traveler_phone: traveler?.phone || undefined,
+      match: {
+        ...match,
+      },
+    };
+  });
+}
+
+/**
+ * Volunteer cancels their offer to help
+ */
+export async function cancelVolunteerOffer(matchId: string): Promise<void> {
+  // Get the match to find the trip
+  const { data: match, error: matchError } = await supabase
+    .from('matches')
+    .select('trip_request_id')
+    .eq('id', matchId)
+    .single();
+
+  if (matchError) throw matchError;
+
+  // Update match status
+  const { error: updateError } = await supabase
+    .from('matches')
+    .update({ status: 'CANCELED' as MatchStatus })
+    .eq('id', matchId);
+
+  if (updateError) throw updateError;
+
+  // Check if there are other active matches for this trip
+  const { data: otherMatches } = await supabase
+    .from('matches')
+    .select('id')
+    .eq('trip_request_id', match.trip_request_id)
+    .eq('status', 'ACTIVE');
+
+  // If no other active matches, set trip back to pending
+  if (!otherMatches || otherMatches.length === 0) {
+    await supabase
+      .from('trip_request')
+      .update({ status: 'PENDING' as TripStatus })
+      .eq('id', match.trip_request_id);
+  }
+}
+
+/**
+ * Mark a trip as completed
+ */
+export async function completeTrip(tripId: string): Promise<void> {
+  const { error: tripError } = await supabase
+    .from('trip_request')
+    .update({ status: 'COMPLETED' as TripStatus })
+    .eq('id', tripId);
+
+  if (tripError) throw tripError;
+
+  // Update match status
+  await supabase
+    .from('matches')
+    .update({ status: 'COMPLETED' as MatchStatus })
+    .eq('trip_request_id', tripId)
+    .eq('status', 'ACTIVE');
+}
+
+// ==================== VOLUNTEER AVAILABILITY ====================
+
+/**
+ * Update volunteer availability status
+ */
+export async function setVolunteerAvailability(
+  volunteerId: string,
+  isAvailable: boolean
+): Promise<void> {
+  const { error } = await supabase
+    .from('volunteer_profile')
+    .update({ is_available: isAvailable })
+    .eq('user_id', volunteerId);
+
+  if (error) throw error;
+}
+
+/**
+ * Get volunteer availability status
+ */
+export async function getVolunteerAvailability(volunteerId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('volunteer_profile')
+    .select('is_available')
+    .eq('user_id', volunteerId)
+    .single();
+
+  if (error) throw error;
+  return data?.is_available ?? false;
+}
+
+/**
+ * Get available trips only from available volunteers
+ */
+export async function getAvailableTripRequestsFromAvailableVolunteers(): Promise<AvailableTripRequest[]> {
+  const { data: trips, error } = await supabase
+    .from('trip_request')
+    .select('*')
+    .eq('status', 'PENDING')
+    .gte('departure_time', new Date().toISOString())
+    .order('departure_time', { ascending: true });
+
+  if (error) throw error;
+
+  // Get traveler info
+  const travelerIds = trips.map(t => t.vip_user_id);
+  const { data: travelers } = await supabase
+    .from('users')
+    .select('id, email, phone')
+    .in('id', travelerIds);
+
+  return trips.map(trip => {
+    const traveler = travelers?.find(t => t.id === trip.vip_user_id);
+    return {
+      ...trip,
+      traveler_email: traveler?.email || 'Unknown',
+      traveler_phone: traveler?.phone || null,
+    };
+  });
+}
+
+// ==================== REAL-TIME SUBSCRIPTIONS ====================
+
+/**
+ * Subscribe to new trip requests (for volunteers)
+ */
+export function subscribeToTripRequests(
+  callback: (trip: TripRequest) => void
+): () => void {
+  const subscription = supabase
+    .channel('trip_requests')
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'trip_request',
+      },
+      (payload) => {
+        callback(payload.new as TripRequest);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    subscription.unsubscribe();
+  };
+}
+
+/**
+ * Subscribe to match updates for a specific trip (for travelers)
+ */
+export function subscribeToTripMatches(
+  tripId: string,
+  callback: (match: Match) => void
+): () => void {
+  const subscription = supabase
+    .channel(`matches:${tripId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'matches',
+        filter: `trip_request_id=eq.${tripId}`,
+      },
+      (payload) => {
+        callback(payload.new as Match);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    subscription.unsubscribe();
+  };
+}

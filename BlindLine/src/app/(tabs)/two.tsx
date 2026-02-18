@@ -1,136 +1,249 @@
-import { StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
-
-// Mock data for demonstration
-const upcomingTrips = [
-  {
-    id: '1',
-    from: 'Brussels-Central',
-    to: 'Ghent-Sint-Pieters',
-    date: 'Feb 15, 2026',
-    time: '10:30',
-    status: 'confirmed',
-    volunteerName: 'Marie D.',
-  },
-  {
-    id: '2',
-    from: 'Antwerp-Central',
-    to: 'Leuven',
-    date: 'Feb 20, 2026',
-    time: '14:00',
-    status: 'pending',
-    volunteerName: null,
-  },
-];
-
-const pastTrips = [
-  {
-    id: '3',
-    from: 'Brussels-Midi',
-    to: 'Bruges',
-    date: 'Feb 5, 2026',
-    time: '09:15',
-    status: 'completed',
-    volunteerName: 'Jan V.',
-  },
-];
+import { useAuth } from '@/context/AuthContext';
+import { router } from 'expo-router';
+import {
+  getTravelerTrips,
+  cancelTripRequest,
+  TripWithMatch,
+} from '@/services/tripService';
 
 export default function MyTripsScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
+  const { user } = useAuth();
+
+  const [trips, setTrips] = useState<TripWithMatch[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [cancelingId, setCancelingId] = useState<string | null>(null);
+
+  const loadTrips = useCallback(async () => {
+    if (!user) return;
+    try {
+      const data = await getTravelerTrips(user.id);
+      setTrips(data);
+    } catch (error) {
+      console.error('Failed to load trips:', error);
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadTrips();
+  }, [loadTrips]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadTrips();
+  }, [loadTrips]);
+
+  const handleCancelTrip = (trip: TripWithMatch) => {
+    Alert.alert(
+      'Cancel Trip',
+      'Are you sure you want to cancel this trip request?',
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes, Cancel',
+          style: 'destructive',
+          onPress: async () => {
+            setCancelingId(trip.id);
+            try {
+              await cancelTripRequest(trip.id);
+              loadTrips();
+              Alert.alert('Cancelled', 'Your trip has been cancelled.');
+            } catch (error) {
+              const message = error instanceof Error ? error.message : 'Failed to cancel';
+              Alert.alert('Error', message);
+            } finally {
+              setCancelingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const formatDateTime = (dateString: string) => {
+    const date = new Date(dateString);
+    const dateOptions: Intl.DateTimeFormatOptions = {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    };
+    const timeOptions: Intl.DateTimeFormatOptions = {
+      hour: '2-digit',
+      minute: '2-digit',
+    };
+    return {
+      date: date.toLocaleDateString('en-US', dateOptions),
+      time: date.toLocaleTimeString('en-US', timeOptions),
+    };
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'confirmed': return '#4CAF50';
-      case 'pending': return '#FF9800';
-      case 'completed': return '#9E9E9E';
+      case 'MATCHED': return '#4CAF50';
+      case 'PENDING': return '#FF9800';
+      case 'COMPLETED': return '#9E9E9E';
+      case 'CANCELED': return '#E53935';
       default: return tintColor;
     }
   };
 
-  const getStatusIcon = (status: string) => {
+  const getStatusIcon = (status: string): 'check-circle' | 'clock-o' | 'check' | 'times-circle' | 'circle' => {
     switch (status) {
-      case 'confirmed': return 'check-circle';
-      case 'pending': return 'clock-o';
-      case 'completed': return 'check';
+      case 'MATCHED': return 'check-circle';
+      case 'PENDING': return 'clock-o';
+      case 'COMPLETED': return 'check';
+      case 'CANCELED': return 'times-circle';
       default: return 'circle';
     }
   };
 
-  const renderTripCard = (trip: typeof upcomingTrips[0], isUpcoming: boolean) => (
-    <TouchableOpacity
-      key={trip.id}
-      style={styles.tripCard}
-      accessibilityRole="button"
-      accessibilityLabel={`Trip from ${trip.from} to ${trip.to} on ${trip.date} at ${trip.time}. Status: ${trip.status}. ${trip.volunteerName ? `Volunteer: ${trip.volunteerName}` : 'Waiting for volunteer'}`}
-    >
-      <View style={styles.tripHeader}>
-        <View style={styles.tripRoute}>
-          <View style={styles.stationContainer}>
-            <FontAwesome name="circle-o" size={12} color={tintColor} />
-            <Text style={styles.stationText}>{trip.from}</Text>
-          </View>
-          <View style={styles.routeLine}>
-            <View style={[styles.line, { backgroundColor: tintColor }]} />
-            <FontAwesome name="train" size={16} color={tintColor} />
-            <View style={[styles.line, { backgroundColor: tintColor }]} />
-          </View>
-          <View style={styles.stationContainer}>
-            <FontAwesome name="map-marker" size={14} color={tintColor} />
-            <Text style={styles.stationText}>{trip.to}</Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.tripDetails}>
-        <View style={styles.tripDateTime}>
-          <FontAwesome name="calendar" size={14} color="#666" />
-          <Text style={styles.tripDateText}>{trip.date}</Text>
-          <FontAwesome name="clock-o" size={14} color="#666" style={{ marginLeft: 12 }} />
-          <Text style={styles.tripDateText}>{trip.time}</Text>
-        </View>
-
-        <View style={styles.tripStatus}>
-          <View style={[styles.statusBadge, { backgroundColor: `${getStatusColor(trip.status)}20` }]}>
-            <FontAwesome name={getStatusIcon(trip.status) as any} size={12} color={getStatusColor(trip.status)} />
-            <Text style={[styles.statusText, { color: getStatusColor(trip.status) }]}>
-              {trip.status.charAt(0).toUpperCase() + trip.status.slice(1)}
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {trip.volunteerName ? (
-        <View style={styles.volunteerInfo}>
-          <View style={styles.volunteerAvatar}>
-            <FontAwesome name="user" size={16} color="#fff" />
-          </View>
-          <Text style={styles.volunteerText}>
-            {isUpcoming ? 'Traveling with' : 'Traveled with'}: <Text style={styles.volunteerName}>{trip.volunteerName}</Text>
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.waitingVolunteer}>
-          <FontAwesome name="hourglass-half" size={14} color="#FF9800" />
-          <Text style={styles.waitingText}>Waiting for a volunteer match...</Text>
-        </View>
-      )}
-    </TouchableOpacity>
+  // Separate upcoming and past trips
+  const now = new Date();
+  const upcomingTrips = trips.filter(
+    (t) => new Date(t.departure_time) >= now && t.status !== 'CANCELED'
   );
+  const pastTrips = trips.filter(
+    (t) => new Date(t.departure_time) < now || t.status === 'CANCELED' || t.status === 'COMPLETED'
+  );
+
+  const renderTripCard = (trip: TripWithMatch, isUpcoming: boolean) => {
+    const { date, time } = formatDateTime(trip.departure_time);
+    const statusColor = getStatusColor(trip.status);
+    const isCanceling = cancelingId === trip.id;
+
+    return (
+      <View
+        key={trip.id}
+        style={styles.tripCard}
+        accessibilityRole="button"
+        accessibilityLabel={`Trip from ${trip.departure_station} to ${trip.arrival_station} on ${date} at ${time}. Status: ${trip.status}. ${trip.match?.volunteer_email ? `Volunteer: ${trip.match.volunteer_email}` : 'Waiting for volunteer'}`}
+      >
+        <View style={styles.tripHeader}>
+          <View style={styles.tripRoute}>
+            <View style={styles.stationContainer}>
+              <FontAwesome name="circle-o" size={12} color={tintColor} />
+              <Text style={styles.stationText}>{trip.departure_station}</Text>
+            </View>
+            <View style={styles.routeLine}>
+              <View style={[styles.line, { backgroundColor: tintColor }]} />
+              <FontAwesome name="train" size={16} color={tintColor} />
+              <View style={[styles.line, { backgroundColor: tintColor }]} />
+            </View>
+            <View style={styles.stationContainer}>
+              <FontAwesome name="map-marker" size={14} color={tintColor} />
+              <Text style={styles.stationText}>{trip.arrival_station}</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.tripDetails}>
+          <View style={styles.tripDateTime}>
+            <FontAwesome name="calendar" size={14} color="#666" />
+            <Text style={styles.tripDateText}>{date}</Text>
+            <FontAwesome name="clock-o" size={14} color="#666" style={{ marginLeft: 12 }} />
+            <Text style={styles.tripDateText}>{time}</Text>
+          </View>
+
+          <View style={styles.tripStatus}>
+            <View style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}>
+              <FontAwesome name={getStatusIcon(trip.status)} size={12} color={statusColor} />
+              <Text style={[styles.statusText, { color: statusColor }]}>
+                {trip.status.charAt(0) + trip.status.slice(1).toLowerCase()}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {trip.match?.volunteer_email ? (
+          <View style={styles.volunteerInfo}>
+            <View style={styles.volunteerAvatar}>
+              <FontAwesome name="user" size={16} color="#fff" />
+            </View>
+            <View style={styles.volunteerDetails}>
+              <Text style={styles.volunteerText}>
+                {isUpcoming ? 'Traveling with' : 'Traveled with'}:
+              </Text>
+              <Text style={styles.volunteerName}>{trip.match.volunteer_email}</Text>
+              {trip.match.volunteer_phone && (
+                <Text style={styles.volunteerPhone}>
+                  <FontAwesome name="phone" size={12} color="#666" /> {trip.match.volunteer_phone}
+                </Text>
+              )}
+            </View>
+          </View>
+        ) : trip.status === 'PENDING' ? (
+          <View style={styles.waitingVolunteer}>
+            <FontAwesome name="hourglass-half" size={14} color="#FF9800" />
+            <Text style={styles.waitingText}>Waiting for a volunteer match...</Text>
+          </View>
+        ) : null}
+
+        {/* Cancel Button for upcoming trips */}
+        {isUpcoming && trip.status !== 'CANCELED' && (
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={() => handleCancelTrip(trip)}
+            disabled={isCanceling}
+          >
+            {isCanceling ? (
+              <ActivityIndicator color="#E53935" size="small" />
+            ) : (
+              <>
+                <FontAwesome name="times" size={14} color="#E53935" />
+                <Text style={styles.cancelButtonText}>Cancel Trip</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={tintColor} />
+        <Text style={styles.loadingText}>Loading your trips...</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView
       style={styles.scrollView}
       contentContainerStyle={styles.scrollContent}
       accessible={true}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={tintColor}
+        />
+      }
     >
       <View style={styles.container}>
         {/* New Trip Button */}
         <TouchableOpacity
           style={[styles.newTripButton, { backgroundColor: tintColor }]}
+          onPress={() => router.push('/request-trip')}
           accessibilityRole="button"
           accessibilityLabel="Plan a new trip"
         >
@@ -147,6 +260,7 @@ export default function MyTripsScreen() {
             <View style={styles.emptyState}>
               <FontAwesome name="calendar-o" size={40} color="#ccc" />
               <Text style={styles.emptyText}>No upcoming trips</Text>
+              <Text style={styles.emptySubtext}>Tap "Plan New Trip" to get started</Text>
             </View>
           )}
         </View>
@@ -178,6 +292,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 16,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 16,
+    opacity: 0.6,
   },
   newTripButton: {
     flexDirection: 'row',
@@ -277,19 +401,28 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(128, 128, 128, 0.1)',
   },
   volunteerAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#4CAF50',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  volunteerDetails: {
+    flex: 1,
+  },
   volunteerText: {
-    fontSize: 14,
-    opacity: 0.8,
+    fontSize: 12,
+    opacity: 0.6,
   },
   volunteerName: {
+    fontSize: 14,
     fontWeight: '600',
+  },
+  volunteerPhone: {
+    fontSize: 13,
+    opacity: 0.7,
+    marginTop: 2,
   },
   waitingVolunteer: {
     flexDirection: 'row',
@@ -303,13 +436,33 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#FF9800',
   },
+  cancelButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    marginTop: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E53935',
+    gap: 6,
+  },
+  cancelButtonText: {
+    color: '#E53935',
+    fontSize: 14,
+    fontWeight: '500',
+  },
   emptyState: {
     alignItems: 'center',
     paddingVertical: 40,
-    gap: 12,
+    gap: 8,
   },
   emptyText: {
     fontSize: 16,
     opacity: 0.5,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    opacity: 0.4,
   },
 });
