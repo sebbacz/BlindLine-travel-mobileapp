@@ -50,11 +50,19 @@ export default function RequestTripScreen() {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showDepartureDropdown, setShowDepartureDropdown] = useState(false);
   const [showArrivalDropdown, setShowArrivalDropdown] = useState(false);
+  const [showDateDropdown, setShowDateDropdown] = useState(false);
+  const [showTimeDropdown, setShowTimeDropdown] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleDateChange = (_event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
+  const handleDateChange = (event: any, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
+    if (event?.type === 'dismissed') {
+      setShowDatePicker(false);
+      return;
+    }
     if (selectedDate) {
       const newDate = new Date(departureDate);
       newDate.setFullYear(selectedDate.getFullYear());
@@ -64,8 +72,14 @@ export default function RequestTripScreen() {
     }
   };
 
-  const handleTimeChange = (_event: any, selectedTime?: Date) => {
-    setShowTimePicker(false);
+  const handleTimeChange = (event: any, selectedTime?: Date) => {
+    if (Platform.OS === 'android') {
+      setShowTimePicker(false);
+    }
+    if (event?.type === 'dismissed') {
+      setShowTimePicker(false);
+      return;
+    }
     if (selectedTime) {
       const newDate = new Date(departureDate);
       newDate.setHours(selectedTime.getHours());
@@ -147,6 +161,32 @@ export default function RequestTripScreen() {
     });
   };
 
+  const buildDateOptions = () => {
+    const today = new Date();
+    const options: Date[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      const next = new Date(today);
+      next.setDate(today.getDate() + i);
+      options.push(next);
+    }
+    return options;
+  };
+
+  const buildTimeOptions = (stepMinutes = 15) => {
+    const options: Date[] = [];
+    const base = new Date(departureDate);
+    base.setSeconds(0);
+    base.setMilliseconds(0);
+    for (let hour = 0; hour < 24; hour += 1) {
+      for (let minute = 0; minute < 60; minute += stepMinutes) {
+        const option = new Date(base);
+        option.setHours(hour, minute, 0, 0);
+        options.push(option);
+      }
+    }
+    return options;
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.keyboardView}
@@ -184,7 +224,7 @@ export default function RequestTripScreen() {
           {/* Form */}
           <View style={styles.formSection}>
             {/* Departure Station */}
-            <View style={styles.inputContainer}>
+            <View style={[styles.inputContainer, showDepartureDropdown && styles.inputContainerRaised]}>
               <Text style={styles.inputLabel}>Departure Station</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
@@ -220,7 +260,7 @@ export default function RequestTripScreen() {
             </View>
 
             {/* Arrival Station */}
-            <View style={styles.inputContainer}>
+            <View style={[styles.inputContainer, showArrivalDropdown && styles.inputContainerRaisedSecondary]}>
               <Text style={styles.inputLabel}>Arrival Station</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
@@ -256,47 +296,83 @@ export default function RequestTripScreen() {
             </View>
 
             {/* Date Selection */}
-            <View style={styles.inputContainer}>
+            <View style={[styles.inputContainer, showDateDropdown && styles.inputContainerRaised]}>
               <Text style={styles.inputLabel}>Departure Date</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
-                onPress={() => setShowDatePicker(true)}
+                onPress={() => {
+                  setShowDateDropdown(!showDateDropdown);
+                  setShowTimeDropdown(false);
+                  setShowDepartureDropdown(false);
+                  setShowArrivalDropdown(false);
+                }}
               >
                 <FontAwesome name="calendar" size={16} color={tintColor} style={styles.inputIcon} />
                 <Text style={styles.inputText}>{formatDate(departureDate)}</Text>
+                <FontAwesome name="chevron-down" size={14} color="#999" />
               </TouchableOpacity>
+              {showDateDropdown && (
+                <View style={styles.dropdown}>
+                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
+                    {buildDateOptions().map((dateOption) => (
+                      <TouchableOpacity
+                        key={dateOption.toISOString()}
+                        style={styles.dropdownItem}
+                        onPress={() => {
+                          const updated = new Date(departureDate);
+                          updated.setFullYear(dateOption.getFullYear());
+                          updated.setMonth(dateOption.getMonth());
+                          updated.setDate(dateOption.getDate());
+                          setDepartureDate(updated);
+                          setShowDateDropdown(false);
+                        }}
+                      >
+                        <Text style={styles.dropdownText}>{formatDate(dateOption)}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
             </View>
 
             {/* Time Selection */}
-            <View style={styles.inputContainer}>
+            <View style={[styles.inputContainer, showTimeDropdown && styles.inputContainerRaisedSecondary]}>
               <Text style={styles.inputLabel}>Departure Time</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
-                onPress={() => setShowTimePicker(true)}
+                onPress={() => {
+                  setShowTimeDropdown(!showTimeDropdown);
+                  setShowDateDropdown(false);
+                  setShowDepartureDropdown(false);
+                  setShowArrivalDropdown(false);
+                }}
               >
                 <FontAwesome name="clock-o" size={18} color={tintColor} style={styles.inputIcon} />
                 <Text style={styles.inputText}>{formatTime(departureDate)}</Text>
+                <FontAwesome name="chevron-down" size={14} color="#999" />
               </TouchableOpacity>
+              {showTimeDropdown && (
+                <View style={styles.dropdown}>
+                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
+                    {buildTimeOptions().map((timeOption) => (
+                      <TouchableOpacity
+                        key={timeOption.toISOString()}
+                        style={styles.dropdownItem}
+                        onPress={() => {
+                          const updated = new Date(departureDate);
+                          updated.setHours(timeOption.getHours());
+                          updated.setMinutes(timeOption.getMinutes());
+                          setDepartureDate(updated);
+                          setShowTimeDropdown(false);
+                        }}
+                      >
+                        <Text style={styles.dropdownText}>{formatTime(timeOption)}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
             </View>
-
-            {/* Date/Time Pickers */}
-            {showDatePicker && (
-              <DateTimePicker
-                value={departureDate}
-                mode="date"
-                display="default"
-                onChange={handleDateChange}
-                minimumDate={new Date()}
-              />
-            )}
-            {showTimePicker && (
-              <DateTimePicker
-                value={departureDate}
-                mode="time"
-                display="default"
-                onChange={handleTimeChange}
-              />
-            )}
 
             {/* Error Message */}
             {error && (
@@ -414,6 +490,13 @@ const styles = StyleSheet.create({
   inputContainer: {
     marginBottom: 16,
     zIndex: 1,
+    position: 'relative',
+  },
+  inputContainerRaised: {
+    zIndex: 30,
+  },
+  inputContainerRaisedSecondary: {
+    zIndex: 20,
   },
   inputLabel: {
     fontSize: 14,
@@ -530,5 +613,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     opacity: 0.7,
     lineHeight: 20,
+  },
+  pickerDone: {
+    alignSelf: 'flex-end',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginTop: 6,
+    marginBottom: 10,
+  },
+  pickerDoneText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
