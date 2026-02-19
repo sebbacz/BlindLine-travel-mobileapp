@@ -12,6 +12,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'expo-router';
 import {
   getVolunteerMatches,
   cancelVolunteerOffer,
@@ -23,10 +24,17 @@ export default function VolunteerTripsScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const volunteerColor = '#4CAF50';
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (user?.userType !== 'volunteer') {
+      router.replace('/(tabs)');
+    }
+  }, [isLoading, router, user?.userType]);
 
   const [myTrips, setMyTrips] = useState<TripWithMatch[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
@@ -38,7 +46,6 @@ export default function VolunteerTripsScreen() {
     } catch (error) {
       console.error('Failed to load trips:', error);
     } finally {
-      setIsLoading(false);
       setRefreshing(false);
     }
   }, [user]);

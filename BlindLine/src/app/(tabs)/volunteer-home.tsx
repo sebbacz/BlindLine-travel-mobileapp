@@ -13,6 +13,7 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
+import { useRouter } from 'expo-router';
 import {
   getAvailableTripRequests,
   offerHelpForTrip,
@@ -26,10 +27,18 @@ export default function VolunteerHomeScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const volunteerColor = '#4CAF50';
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (user?.userType !== 'volunteer') {
+      router.replace('/(tabs)');
+    }
+  }, [isLoading, router, user?.userType]);
 
   const [availableTrips, setAvailableTrips] = useState<AvailableTripRequest[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingTrips, setIsLoadingTrips] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [offeringTripId, setOfferingTripId] = useState<string | null>(null);
   const [isAvailable, setIsAvailable] = useState(false);
@@ -52,7 +61,7 @@ export default function VolunteerHomeScreen() {
     } catch (error) {
       console.error('Failed to load trips:', error);
     } finally {
-      setIsLoading(false);
+      setIsLoadingTrips(false);
       setRefreshing(false);
     }
   }, [user]);
@@ -256,7 +265,7 @@ export default function VolunteerHomeScreen() {
     );
   };
 
-  if (isLoading) {
+  if (isLoadingTrips) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={volunteerColor} />
