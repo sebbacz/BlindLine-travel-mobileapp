@@ -6,11 +6,6 @@ export default function AuthLayout() {
       screenOptions={{
         headerShown: false,
       }}
-    >
-      <Stack.Screen name="index" />
-      <Stack.Screen name="landing" />
-      <Stack.Screen name="login" />
-      <Stack.Screen name="register" />
-    </Stack>
+    />
   );
 }

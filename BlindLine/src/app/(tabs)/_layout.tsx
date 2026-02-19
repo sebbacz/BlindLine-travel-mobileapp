@@ -6,6 +6,7 @@ import { Pressable } from 'react-native';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { useAuth } from '@/context/AuthContext';
 
 function TabBarIcon(props: {
   name: React.ComponentProps<typeof FontAwesome>['name'];
@@ -16,6 +17,8 @@ function TabBarIcon(props: {
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const { user } = useAuth();
+  const isVolunteer = user?.userType === 'volunteer';
 
   return (
     <Tabs
@@ -49,6 +52,23 @@ export default function TabLayout() {
         options={{
           title: 'My Trips',
           tabBarIcon: ({ color }) => <TabBarIcon name="road" color={color} />,
+          href: isVolunteer ? null : undefined,
+        }}
+      />
+      <Tabs.Screen
+        name="volunteer-home"
+        options={{
+          title: 'Volunteer',
+          tabBarIcon: ({ color }) => <TabBarIcon name="handshake-o" color={color} />,
+          href: isVolunteer ? undefined : null,
+        }}
+      />
+      <Tabs.Screen
+        name="volunteer-trips"
+        options={{
+          title: 'My Volunteering',
+          tabBarIcon: ({ color }) => <TabBarIcon name="list-alt" color={color} />,
+          href: isVolunteer ? undefined : null,
         }}
       />
       <Tabs.Screen

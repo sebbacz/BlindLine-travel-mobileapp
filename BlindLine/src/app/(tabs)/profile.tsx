@@ -33,6 +33,12 @@ const LANGUAGE_OPTIONS = [
   { key: 'french', label: 'French', icon: 'comment' as const },
 ];
 
+const CONTACT_OPTIONS = [
+  { key: 'chat', label: 'In-app chat', icon: 'comment' as const },
+  { key: 'phone', label: 'Phone call', icon: 'phone' as const },
+  { key: 'sms', label: 'SMS', icon: 'envelope' as const },
+];
+
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
@@ -62,6 +68,28 @@ export default function ProfileScreen() {
   });
 
   const isTraveler = user?.userType === 'traveler';
+  const isVolunteer = user?.userType === 'volunteer';
+
+  // Volunteer profile state
+  const [volunteerMotivation, setVolunteerMotivation] = useState('');
+  const [volunteerExperience, setVolunteerExperience] = useState('');
+  const [volunteerAvailability, setVolunteerAvailability] = useState('');
+  const [volunteerStations, setVolunteerStations] = useState('');
+  const [volunteerLanguages, setVolunteerLanguages] = useState<string[]>([]);
+  const [volunteerAssistance, setVolunteerAssistance] = useState<string[]>([]);
+  const [volunteerContact, setVolunteerContact] = useState<string | null>(null);
+  const [isSavingVolunteer, setIsSavingVolunteer] = useState(false);
+  const [volunteerChanged, setVolunteerChanged] = useState(false);
+
+  const [origVolunteerPrefs, setOrigVolunteerPrefs] = useState({
+    motivation: '',
+    experience: '',
+    availability: '',
+    stations: '',
+    languages: [] as string[],
+    assistance: [] as string[],
+    contact: null as string | null,
+  });
 
   const loadTravelerPreferences = useCallback(async () => {
     if (!user || !isTraveler) return;
@@ -99,9 +127,65 @@ export default function ProfileScreen() {
     }
   }, [user, isTraveler]);
 
+  const loadVolunteerProfile = useCallback(async () => {
+    if (!user || !isVolunteer) return;
+    const { data } = await supabase
+      .from('volunteer_profile')
+      .select('experience, preferences')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (data) {
+      let parsedPrefs: {
+        motivation?: string;
+        availability?: string;
+        stations?: string;
+        languages?: string[];
+        assistance?: string[];
+        contact?: string;
+      } = {};
+
+      if (data.preferences) {
+        try {
+          parsedPrefs = typeof data.preferences === 'string' ? JSON.parse(data.preferences) : data.preferences;
+        } catch { /* ignore */ }
+      }
+
+      const motivation = parsedPrefs.motivation ?? '';
+      const availability = parsedPrefs.availability ?? '';
+      const stations = parsedPrefs.stations ?? '';
+      const languages = parsedPrefs.languages ?? [];
+      const assistance = parsedPrefs.assistance ?? [];
+      const contact = parsedPrefs.contact ?? null;
+      const experience = data.experience ?? '';
+
+      setVolunteerMotivation(motivation);
+      setVolunteerAvailability(availability);
+      setVolunteerStations(stations);
+      setVolunteerLanguages(languages);
+      setVolunteerAssistance(assistance);
+      setVolunteerContact(contact);
+      setVolunteerExperience(experience);
+      setOrigVolunteerPrefs({
+        motivation,
+        experience,
+        availability,
+        stations,
+        languages,
+        assistance,
+        contact,
+      });
+      setVolunteerChanged(false);
+    }
+  }, [user, isVolunteer]);
+
   useEffect(() => {
     loadTravelerPreferences();
   }, [loadTravelerPreferences]);
+
+  useEffect(() => {
+    loadVolunteerProfile();
+  }, [loadVolunteerProfile]);
 
   // Detect preference changes
   useEffect(() => {
@@ -113,6 +197,30 @@ export default function ProfileScreen() {
       JSON.stringify(assistanceNeeds.slice().sort()) !== JSON.stringify(origPrefs.assistanceNeeds.slice().sort());
     setPrefsChanged(changed);
   }, [visualImpairment, mobilityAids, assistanceNeeds, language, origPrefs, isTraveler]);
+
+  // Detect volunteer changes
+  useEffect(() => {
+    if (!isVolunteer) return;
+    const changed =
+      volunteerMotivation !== origVolunteerPrefs.motivation ||
+      volunteerExperience !== origVolunteerPrefs.experience ||
+      volunteerAvailability !== origVolunteerPrefs.availability ||
+      volunteerStations !== origVolunteerPrefs.stations ||
+      volunteerContact !== origVolunteerPrefs.contact ||
+      JSON.stringify(volunteerLanguages.slice().sort()) !== JSON.stringify(origVolunteerPrefs.languages.slice().sort()) ||
+      JSON.stringify(volunteerAssistance.slice().sort()) !== JSON.stringify(origVolunteerPrefs.assistance.slice().sort());
+    setVolunteerChanged(changed);
+  }, [
+    volunteerMotivation,
+    volunteerExperience,
+    volunteerAvailability,
+    volunteerStations,
+    volunteerLanguages,
+    volunteerAssistance,
+    volunteerContact,
+    origVolunteerPrefs,
+    isVolunteer,
+  ]);
 
   const handleSaveProfile = async () => {
     if (!user) return;
@@ -159,6 +267,48 @@ export default function ProfileScreen() {
       Alert.alert('Error', message);
     } finally {
       setIsSavingPrefs(false);
+    }
+  };
+
+  const handleSaveVolunteerProfile = async () => {
+    if (!user) return;
+    setIsSavingVolunteer(true);
+    try {
+      const preferences = JSON.stringify({
+        motivation: volunteerMotivation,
+        availability: volunteerAvailability,
+        stations: volunteerStations,
+        languages: volunteerLanguages,
+        assistance: volunteerAssistance,
+        contact: volunteerContact,
+      });
+
+      const { error } = await supabase
+        .from('volunteer_profile')
+        .update({
+          experience: volunteerExperience || null,
+          preferences,
+        })
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      setOrigVolunteerPrefs({
+        motivation: volunteerMotivation,
+        experience: volunteerExperience,
+        availability: volunteerAvailability,
+        stations: volunteerStations,
+        languages: volunteerLanguages,
+        assistance: volunteerAssistance,
+        contact: volunteerContact,
+      });
+      setVolunteerChanged(false);
+      Alert.alert('Saved', 'Your volunteer profile has been updated.');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to save volunteer profile';
+      Alert.alert('Error', message);
+    } finally {
+      setIsSavingVolunteer(false);
     }
   };
 
@@ -420,6 +570,164 @@ export default function ProfileScreen() {
           </View>
         )}
 
+        {/* Volunteer Profile */}
+        {isVolunteer && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Volunteer Profile</Text>
+
+            <View style={styles.infoCard}>
+              <Text style={styles.infoTitle}>Why this matters</Text>
+              <Text style={styles.infoText}>
+                Markgrave supports blind and visually restricted travelers. Your profile helps match you with
+                travelers who need last-minute assistance without NMBS 24-hour reservations.
+              </Text>
+            </View>
+
+            <Text style={styles.prefGroupLabel}>Motivation</Text>
+            <TextInput
+              style={[styles.fieldInput, styles.notesInput, { color: textColor, borderColor: tintColor }]}
+              value={volunteerMotivation}
+              onChangeText={setVolunteerMotivation}
+              placeholder="Why do you want to volunteer?"
+              placeholderTextColor="#999"
+              multiline={true}
+              numberOfLines={4}
+              textAlignVertical="top"
+              accessibilityLabel="Volunteer motivation"
+            />
+
+            <Text style={styles.prefGroupLabel}>Experience</Text>
+            <TextInput
+              style={[styles.fieldInput, styles.notesInput, { color: textColor, borderColor: tintColor }]}
+              value={volunteerExperience}
+              onChangeText={setVolunteerExperience}
+              placeholder="Any relevant experience?"
+              placeholderTextColor="#999"
+              multiline={true}
+              numberOfLines={4}
+              textAlignVertical="top"
+              accessibilityLabel="Volunteer experience"
+            />
+
+            <Text style={styles.prefGroupLabel}>Availability window</Text>
+            <TextInput
+              style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
+              value={volunteerAvailability}
+              onChangeText={setVolunteerAvailability}
+              placeholder="e.g., Weekdays 18:00-21:00"
+              placeholderTextColor="#999"
+              accessibilityLabel="Volunteer availability"
+            />
+
+            <Text style={styles.prefGroupLabel}>Preferred stations</Text>
+            <TextInput
+              style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
+              value={volunteerStations}
+              onChangeText={setVolunteerStations}
+              placeholder="e.g., Antwerp-Central, Brussels-Central"
+              placeholderTextColor="#999"
+              accessibilityLabel="Preferred stations"
+            />
+
+            <Text style={styles.prefGroupLabel}>Languages you speak</Text>
+            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <View style={styles.optionsList}>
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const selected = volunteerLanguages.includes(opt.key);
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.optionCard,
+                      selected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
+                    ]}
+                    onPress={() => toggleMultiOption(volunteerLanguages, setVolunteerLanguages, opt.key)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={opt.label}
+                  >
+                    <FontAwesome name={opt.icon} size={20} color={selected ? tintColor : '#999'} />
+                    <Text style={[styles.optionLabel, selected && { color: tintColor, fontWeight: '600' }]}>
+                      {opt.label}
+                    </Text>
+                    {selected && (
+                      <FontAwesome name="check-circle" size={20} color={tintColor} style={styles.checkIcon} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.prefGroupLabel}>Comfortable assisting with</Text>
+            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <View style={styles.optionsList}>
+              {ASSISTANCE_OPTIONS.map((opt) => {
+                const selected = volunteerAssistance.includes(opt.key);
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.optionCard,
+                      selected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
+                    ]}
+                    onPress={() => toggleMultiOption(volunteerAssistance, setVolunteerAssistance, opt.key)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={opt.label}
+                  >
+                    <FontAwesome name={opt.icon} size={18} color={selected ? tintColor : '#999'} />
+                    <Text style={[styles.optionLabel, selected && { color: tintColor, fontWeight: '600' }]}>
+                      {opt.label}
+                    </Text>
+                    {selected && (
+                      <FontAwesome name="check-circle" size={20} color={tintColor} style={styles.checkIcon} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={styles.prefGroupLabel}>Preferred contact</Text>
+            <View style={styles.optionsList}>
+              {CONTACT_OPTIONS.map((opt) => {
+                const selected = volunteerContact === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.optionCard,
+                      selected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
+                    ]}
+                    onPress={() => setVolunteerContact(opt.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={opt.label}
+                  >
+                    <FontAwesome name={opt.icon} size={20} color={selected ? tintColor : '#999'} />
+                    <Text style={[styles.optionLabel, selected && { color: tintColor, fontWeight: '600' }]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {volunteerChanged && (
+              <TouchableOpacity
+                style={[styles.saveButton, { backgroundColor: tintColor }]}
+                onPress={handleSaveVolunteerProfile}
+                disabled={isSavingVolunteer}
+                accessibilityRole="button"
+                accessibilityLabel="Save volunteer profile changes"
+              >
+                <Text style={styles.saveButtonText}>
+                  {isSavingVolunteer ? 'Saving...' : 'Save Volunteer Profile'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
         {/* Log Out */}
         <TouchableOpacity
           style={styles.logoutButton}
@@ -548,6 +856,26 @@ const styles = StyleSheet.create({
   },
   checkIcon: {
     marginLeft: 'auto',
+  },
+  infoCard: {
+    borderRadius: 12,
+    padding: 12,
+    backgroundColor: 'rgba(47, 149, 220, 0.08)',
+    marginBottom: 16,
+  },
+  infoTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  infoText: {
+    fontSize: 13,
+    opacity: 0.7,
+    lineHeight: 18,
+  },
+  notesInput: {
+    minHeight: 90,
+    marginBottom: 12,
   },
   saveButton: {
     height: 48,

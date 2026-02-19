@@ -217,6 +217,12 @@ export default function MyTripsScreen() {
     );
   };
 
+  useEffect(() => {
+    if (user?.userType === 'volunteer') {
+      router.replace('/(tabs)');
+    }
+  }, [user?.userType]);
+
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>

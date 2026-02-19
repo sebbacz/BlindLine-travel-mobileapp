@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
-import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Database } from './database.types';
 
@@ -13,11 +13,26 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
-const secureStoreAdapter = {
-  getItem: (key: string) => SecureStore.getItemAsync(key),
-  setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
-  removeItem: (key: string) => SecureStore.deleteItemAsync(key),
-};
+let secureStoreModule: typeof import('expo-secure-store') | null = null;
+try {
+  // SecureStore is optional in some dev client setups.
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  secureStoreModule = require('expo-secure-store');
+} catch {
+  secureStoreModule = null;
+}
+
+const secureStoreAdapter = secureStoreModule
+  ? {
+      getItem: (key: string) => secureStoreModule!.getItemAsync(key),
+      setItem: (key: string, value: string) => secureStoreModule!.setItemAsync(key, value),
+      removeItem: (key: string) => secureStoreModule!.deleteItemAsync(key),
+    }
+  : {
+      getItem: (key: string) => AsyncStorage.getItem(key),
+      setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
+      removeItem: (key: string) => AsyncStorage.removeItem(key),
+    };
 
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {

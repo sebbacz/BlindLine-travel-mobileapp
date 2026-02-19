@@ -204,6 +204,10 @@ export default function RegisterScreen() {
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  autoComplete="password"
+                  textContentType="newPassword"
                   value={password}
                   onChangeText={setPassword}
                   accessibilityLabel="Password input field"
@@ -233,6 +237,10 @@ export default function RegisterScreen() {
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  autoComplete="password"
+                  textContentType="newPassword"
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   accessibilityLabel="Confirm password input field"

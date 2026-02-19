@@ -11,7 +11,7 @@ export interface TripRequest {
   created_at: string | null;
   // Joined fields
   traveler_email?: string;
-  traveler_phone?: string;
+  traveler_phone?: string | null;
 }
 
 export interface Match {
@@ -157,6 +157,18 @@ export async function getAvailableTripRequests(): Promise<AvailableTripRequest[]
  * Volunteer offers to help with a trip (creates a match)
  */
 export async function offerHelpForTrip(tripId: string, volunteerId: string): Promise<Match> {
+  // Verify volunteer is available
+  const { data: availability, error: availabilityError } = await supabase
+    .from('volunteer_profile')
+    .select('is_available')
+    .eq('user_id', volunteerId)
+    .single();
+
+  if (availabilityError) throw availabilityError;
+  if (!availability?.is_available) {
+    throw new Error('You are not available to take a trip');
+  }
+
   // First check if trip is still pending
   const { data: trip, error: tripError } = await supabase
     .from('trip_request')
@@ -188,6 +200,7 @@ export async function offerHelpForTrip(tripId: string, volunteerId: string): Pro
     .insert({
       trip_request_id: tripId,
       volunteer_id: volunteerId,
+      matched_at: new Date().toISOString(),
       status: 'ACTIVE' as MatchStatus,
     })
     .select()
@@ -195,11 +208,31 @@ export async function offerHelpForTrip(tripId: string, volunteerId: string): Pro
 
   if (matchError) throw matchError;
 
-  // Update trip status to MATCHED
-  await supabase
+  // Update trip status to MATCHED only if still pending
+  const { data: updatedTrips, error: updateTripError } = await supabase
     .from('trip_request')
     .update({ status: 'MATCHED' as TripStatus })
-    .eq('id', tripId);
+    .eq('id', tripId)
+    .eq('status', 'PENDING')
+    .select('id');
+
+  if (updateTripError) {
+    await supabase.from('matches').delete().eq('id', match.id);
+    throw updateTripError;
+  }
+
+  if (!updatedTrips || updatedTrips.length === 0) {
+    await supabase.from('matches').delete().eq('id', match.id);
+    throw new Error('This trip was matched by another volunteer');
+  }
+
+  // Mark volunteer unavailable after taking a trip
+  const { error: availabilityUpdateError } = await supabase
+    .from('volunteer_profile')
+    .update({ is_available: false })
+    .eq('user_id', volunteerId);
+
+  if (availabilityUpdateError) throw availabilityUpdateError;
 
   return match;
 }

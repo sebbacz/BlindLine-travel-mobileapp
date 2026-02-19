@@ -24,6 +24,7 @@ export default function IntroScreen() {
         </View>
 
         {/* App Name & Tagline */}
+        <Text style={styles.welcomeText}>Welcome</Text>
         <Text style={styles.appName}>BlindLine</Text>
         <Text style={[styles.tagline, { color: tintColor }]}>
           Travel together, travel freely
@@ -74,6 +75,13 @@ const styles = StyleSheet.create({
     fontSize: 42,
     fontWeight: 'bold',
     marginBottom: 8,
+  },
+  welcomeText: {
+    fontSize: 20,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+    textTransform: 'uppercase',
   },
   tagline: {
     fontSize: 18,
