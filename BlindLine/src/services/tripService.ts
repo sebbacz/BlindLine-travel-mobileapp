@@ -12,6 +12,8 @@ export interface TripRequest {
   // Joined fields
   traveler_email?: string;
   traveler_phone?: string | null;
+  traveler_mobility_aids?: string | null;
+  traveler_preferences?: string | null;
 }
 
 export interface Match {
@@ -263,14 +265,21 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
     .from('users')
     .select('id, email, phone')
     .in('id', travelerIds);
+  const { data: travelerProfiles } = await supabase
+    .from('vip_profile')
+    .select('user_id, mobility_aids, preferences')
+    .in('user_id', travelerIds);
 
   return matches.map(match => {
     const trip = trips?.find(t => t.id === match.trip_request_id);
     const traveler = trip ? travelers?.find(u => u.id === trip.vip_user_id) : null;
+    const travelerProfile = trip ? travelerProfiles?.find(p => p.user_id === trip.vip_user_id) : null;
     return {
       ...trip!,
       traveler_email: traveler?.email || undefined,
       traveler_phone: traveler?.phone || undefined,
+      traveler_mobility_aids: travelerProfile?.mobility_aids || undefined,
+      traveler_preferences: travelerProfile?.preferences || undefined,
       match: {
         ...match,
       },
@@ -404,7 +413,7 @@ export function subscribeToTripRequests(
   callback: (trip: TripRequest) => void
 ): () => void {
   const subscription = supabase
-    .channel('trip_requests')
+    .channel('trip_request')
     .on(
       'postgres_changes',
       {

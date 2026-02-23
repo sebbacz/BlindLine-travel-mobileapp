@@ -137,9 +137,9 @@ export default function RequestTripScreen() {
           },
         ]
       );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create trip request';
-      setError(message);
+    } catch (err: any) {
+      const message = err.message || 'Failed to create trip request. Please try again.';
+      setError(`Error: ${message}`);
     } finally {
       setIsLoading(false);
     }
