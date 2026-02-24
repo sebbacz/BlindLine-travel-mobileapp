@@ -237,6 +237,16 @@ export default function VolunteerTripsScreen() {
                 <FontAwesome name="phone" size={12} color="#666" /> {trip.traveler_phone}
               </Text>
             )}
+            {trip.traveler_mobility_aids && (
+              <Text style={styles.travelerPhone}>
+                <FontAwesome name="wheelchair" size={12} color="#666" /> {trip.traveler_mobility_aids}
+              </Text>
+            )}
+            {trip.traveler_preferences && (
+              <Text style={styles.travelerPhone}>
+                <FontAwesome name="info-circle" size={12} color="#666" /> {trip.traveler_preferences}
+              </Text>
+            )}
           </View>
         </View>
 
