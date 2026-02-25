@@ -188,7 +188,18 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      volunteer_accept_match: {
+        Args: { p_match_id: string };
+        Returns: undefined;
+      };
+      volunteer_decline_match: {
+        Args: { p_match_id: string };
+        Returns: undefined;
+      };
+      create_matches_for_trip: {
+        Args: { p_trip_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       trip_status: TripStatus;

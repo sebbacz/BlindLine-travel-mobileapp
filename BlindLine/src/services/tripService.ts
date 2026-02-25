@@ -60,6 +60,9 @@ export async function createTripRequest(data: {
     .single();
 
   if (error) throw error;
+
+  // Auto-matching is handled by the DB trigger (trg_match_on_trip_insert)
+
   return trip;
 }
 
@@ -369,6 +372,30 @@ export async function completeTrip(tripId: string): Promise<void> {
     .update({ status: 'COMPLETED' as MatchStatus })
     .eq('trip_request_id', tripId)
     .eq('status', 'ACTIVE');
+}
+
+// ==================== MATCH ACCEPT / DECLINE ====================
+
+/**
+ * Volunteer accepts a pending match (calls server-side RPC).
+ * Sets the trip_request status to MATCHED.
+ */
+export async function acceptMatch(matchId: string): Promise<void> {
+  const { error } = await supabase.rpc('volunteer_accept_match', {
+    p_match_id: matchId,
+  });
+  if (error) throw error;
+}
+
+/**
+ * Volunteer declines a pending match (calls server-side RPC).
+ * Cancels the match; trip stays PENDING for re-matching.
+ */
+export async function declineMatch(matchId: string): Promise<void> {
+  const { error } = await supabase.rpc('volunteer_decline_match', {
+    p_match_id: matchId,
+  });
+  if (error) throw error;
 }
 
 // ==================== VOLUNTEER AVAILABILITY ====================
