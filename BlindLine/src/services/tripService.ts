@@ -12,8 +12,8 @@ export interface TripRequest {
   // Joined fields
   traveler_email?: string;
   traveler_phone?: string | null;
-  traveler_mobility_aids?: string | null;
-  traveler_preferences?: string | null;
+  traveler_mobility_aids?: string[] | null;
+  traveler_preferences?: Record<string, unknown> | null;
 }
 
 export interface Match {
@@ -270,21 +270,49 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
     .select('user_id, mobility_aids, preferences')
     .in('user_id', travelerIds);
 
-  return matches.map(match => {
-    const trip = trips?.find(t => t.id === match.trip_request_id);
-    const traveler = trip ? travelers?.find(u => u.id === trip.vip_user_id) : null;
-    const travelerProfile = trip ? travelerProfiles?.find(p => p.user_id === trip.vip_user_id) : null;
-    return {
-      ...trip!,
-      traveler_email: traveler?.email || undefined,
-      traveler_phone: traveler?.phone || undefined,
-      traveler_mobility_aids: travelerProfile?.mobility_aids || undefined,
-      traveler_preferences: travelerProfile?.preferences || undefined,
-      match: {
-        ...match,
-      },
-    };
-  });
+  return matches
+    .map(match => {
+      const trip = trips?.find(t => t.id === match.trip_request_id);
+      // Skip matches where the trip couldn't be loaded (e.g. RLS restriction)
+      if (!trip) return null;
+
+      const traveler = travelers?.find(u => u.id === trip.vip_user_id) ?? null;
+      const travelerProfile = travelerProfiles?.find(p => p.user_id === trip.vip_user_id) ?? null;
+
+      // Parse mobility_aids: could be a JSON string or already-parsed array
+      let mobilityAids: string[] | null = null;
+      if (travelerProfile?.mobility_aids) {
+        const raw = travelerProfile.mobility_aids;
+        if (Array.isArray(raw)) {
+          mobilityAids = raw;
+        } else if (typeof raw === 'string') {
+          try { mobilityAids = JSON.parse(raw); } catch { mobilityAids = null; }
+        }
+      }
+
+      // Parse preferences: could be a JSON string or already-parsed object
+      let preferences: Record<string, unknown> | null = null;
+      if (travelerProfile?.preferences) {
+        const raw = travelerProfile.preferences;
+        if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+          preferences = raw as Record<string, unknown>;
+        } else if (typeof raw === 'string') {
+          try { preferences = JSON.parse(raw); } catch { preferences = null; }
+        }
+      }
+
+      return {
+        ...trip,
+        traveler_email: traveler?.email || undefined,
+        traveler_phone: traveler?.phone || undefined,
+        traveler_mobility_aids: mobilityAids,
+        traveler_preferences: preferences,
+        match: {
+          ...match,
+        },
+      };
+    })
+    .filter((t) => t !== null) as TripWithMatch[];
 }
 
 /**

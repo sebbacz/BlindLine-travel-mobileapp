@@ -20,6 +20,43 @@ import {
   TripWithMatch,
 } from '@/services/tripService';
 
+const MOBILITY_LABELS: Record<string, string> = {
+  white_cane: 'White cane',
+  guide_dog: 'Guide dog',
+  wheelchair: 'Wheelchair',
+};
+
+const ASSISTANCE_LABELS: Record<string, string> = {
+  finding_platform: 'Finding platform',
+  boarding_train: 'Boarding train',
+  finding_seat: 'Finding seat',
+  guidance_station: 'Station guidance',
+  announcements: 'Announcements',
+};
+
+function formatMobilityAids(aids: string[] | null | undefined): string | null {
+  if (!aids || aids.length === 0) return null;
+  return aids.map(a => MOBILITY_LABELS[a] || a).join(', ');
+}
+
+function formatPreferences(prefs: Record<string, unknown> | null | undefined): string | null {
+  if (!prefs) return null;
+  const parts: string[] = [];
+  if (prefs.visual_impairment && typeof prefs.visual_impairment === 'string') {
+    parts.push(prefs.visual_impairment.replace(/_/g, ' '));
+  }
+  if (Array.isArray(prefs.assistance_needs) && prefs.assistance_needs.length > 0) {
+    const needs = (prefs.assistance_needs as string[])
+      .map(n => ASSISTANCE_LABELS[n] || n)
+      .join(', ');
+    parts.push(`Needs: ${needs}`);
+  }
+  if (prefs.language && typeof prefs.language === 'string') {
+    parts.push(prefs.language.charAt(0).toUpperCase() + prefs.language.slice(1));
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 export default function VolunteerTripsScreen() {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
@@ -181,7 +218,7 @@ export default function VolunteerTripsScreen() {
         <View style={[styles.statusBadge, { backgroundColor: `${statusColor}15` }]}>
           <FontAwesome name={getStatusIcon(trip.status)} size={14} color={statusColor} />
           <Text style={[styles.statusText, { color: statusColor }]}>
-            {trip.status.charAt(0) + trip.status.slice(1).toLowerCase()}
+            {(trip.status ?? 'UNKNOWN').charAt(0) + (trip.status ?? 'UNKNOWN').slice(1).toLowerCase()}
           </Text>
         </View>
 
@@ -237,14 +274,14 @@ export default function VolunteerTripsScreen() {
                 <FontAwesome name="phone" size={12} color="#666" /> {trip.traveler_phone}
               </Text>
             )}
-            {trip.traveler_mobility_aids && (
+            {formatMobilityAids(trip.traveler_mobility_aids) && (
               <Text style={styles.travelerPhone}>
-                <FontAwesome name="wheelchair" size={12} color="#666" /> {trip.traveler_mobility_aids}
+                <FontAwesome name="wheelchair" size={12} color="#666" /> {formatMobilityAids(trip.traveler_mobility_aids)}
               </Text>
             )}
-            {trip.traveler_preferences && (
+            {formatPreferences(trip.traveler_preferences) && (
               <Text style={styles.travelerPhone}>
-                <FontAwesome name="info-circle" size={12} color="#666" /> {trip.traveler_preferences}
+                <FontAwesome name="info-circle" size={12} color="#666" /> {formatPreferences(trip.traveler_preferences)}
               </Text>
             )}
           </View>

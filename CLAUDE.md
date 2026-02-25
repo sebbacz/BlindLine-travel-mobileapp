@@ -35,7 +35,11 @@ Android native builds use Gradle from the repo root (`gradlew`/`gradlew.bat`).
 **Routing:** Expo Router with file-based routing in `src/app/`. Route groups use parenthesized folders:
 - `(auth)/` — pre-login flow: intro screen (`index`), landing page (`landing`), login, register (stack navigator)
 - `(onboarding)/` — traveler onboarding: welcome, vision, mobility, assistance, language (stack navigator)
-- `(tabs)/` — main app with bottom tab navigator (Home, My Trips, Profile)
+- `(tabs)/` — main app with bottom tab navigator; tabs are role-specific:
+  - Travelers: Home (`index`), My Trips (`two`), Profile (`profile`)
+  - Volunteers: Home (`volunteer-home`), My Volunteering (`volunteer-trips`), Profile (`profile`)
+- `(main)/` — unused route group (legacy `match-traveler` screen)
+- `/request-trip` — modal screen for travelers to create a new trip request
 
 The root layout (`src/app/_layout.tsx`) wraps the app in `AuthProvider` and handles auth-based routing: redirects to `/(auth)` (intro screen) when not authenticated, checks onboarding status for travelers, and redirects to `/(tabs)` when ready (via `useSegments` + `useRouter`).
 
@@ -74,9 +78,18 @@ The `onAuthStateChange` listener then fires and calls `fetchUserProfile` to popu
 
 **Environment config:** `BlindLine/app.config.ts` reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from env vars and exposes them via `extra`. Credentials are stored in `BlindLine/.env.local` (gitignored).
 
-**RLS:** Row Level Security is enabled on all tables. Policies and GRANTs must be configured in Supabase for each table the app accesses. Currently configured:
-- `users` — UPDATE policy `auth.uid() = id`; GRANT UPDATE (email, phone) to authenticated
-- `vip_profile` — UPDATE allowed for own rows (used by onboarding and profile preferences editing)
+**RLS:** Row Level Security is enabled on all tables with own-row policies. Summary:
+- `users` — SELECT/INSERT/UPDATE own row (`id = auth.uid()`)
+- `vip_profile` — SELECT/INSERT/UPDATE own row (`user_id = auth.uid()`)
+- `volunteer_profile` — SELECT/INSERT/UPDATE own row (`user_id = auth.uid()`)
+- `trip_request` — SELECT/INSERT/UPDATE own row (`vip_user_id = auth.uid()`)
+- `matches` — SELECT for assigned volunteer OR trip owner; UPDATE for assigned volunteer only
+- `messages` — SELECT/INSERT for match participants (volunteer or trip owner), INSERT requires `sender_id = auth.uid()`
+
+**Server-side functions (security definer):**
+- `create_matches_for_trip(p_trip_id uuid)` — auto-matches a PENDING trip to the best available volunteer based on preferred routes, availability windows (dow + time range), and `is_available` flag. Creates one match and sets trip to MATCHED.
+- `volunteer_accept_match(p_match_id uuid)` — confirms a match; sets the trip to MATCHED (from PENDING).
+- `volunteer_decline_match(p_match_id uuid)` — cancels the match, sets trip back to PENDING, and re-runs `create_matches_for_trip` to find another volunteer.
 
 ## Navigation Flow
 
@@ -89,16 +102,52 @@ Post-login:
   Traveler with onboarding   → (tabs)
   Volunteer                  → (tabs)
 
-(tabs) bottom navbar: Home | My Trips | Profile
+Traveler tabs:  Home | My Trips | Profile
+Volunteer tabs: Home | My Volunteering | Profile
 ```
 
 **Pre-auth screens:** `(auth)/index` shows a brief intro/welcome with a "Continue" button. `(auth)/landing` shows the full app showcase (hero, both action cards, how it works) — tapping either card navigates to login.
 
-**Post-auth Home:** `(tabs)/index` is role-specific — travelers see only the "I Need Assistance" card, volunteers see only the "I Want to Help" card.
+**Post-auth Home (traveler):** `(tabs)/index` — "I Need Assistance" card that navigates to `/request-trip`.
 
-**Profile tab:** `(tabs)/profile` shows user avatar, email, user type badge. Email and phone are editable (saves to `users` table). For travelers, all onboarding preferences (visual impairment, mobility aids, assistance needs, language) are displayed as interactive option cards and can be changed (saves to `vip_profile`). Log out button at the bottom.
+**Post-auth Home (volunteer):** `(tabs)/volunteer-home` — availability toggle, list of pending trip requests (real-time via Supabase channel subscription), "Offer to Help" button per trip.
+
+**Request Trip:** `/request-trip` — modal screen with departure/arrival station dropdowns (15 Belgian stations), date/time pickers. Creates a `trip_request` row with status PENDING.
+
+**My Trips (traveler):** `(tabs)/two` — upcoming vs past trips, status badges (PENDING/MATCHED/COMPLETED/CANCELED), volunteer contact info when matched, cancel button.
+
+**My Volunteering (volunteer):** `(tabs)/volunteer-trips` — active commitments (matched trips), past trips, complete/cancel actions, traveler contact + mobility aids + preferences, impact stats.
+
+**Profile tab:** `(tabs)/profile` shows user avatar, email, user type badge. Email and phone are editable (saves to `users` table). For travelers, all onboarding preferences are displayed as interactive option cards and can be changed (saves to `vip_profile`). For volunteers, editable fields for motivation, experience, availability, preferred stations, languages, assistance comfort, and contact method (saves to `volunteer_profile.preferences`). Log out button at the bottom.
 
 **Onboarding:** `(onboarding)/` flow with `OnboardingProvider` context (`src/context/OnboardingContext.tsx`). Collects visual impairment (single-select), mobility aids (multi-select), assistance needs (multi-select), and language (single-select). Saves as JSON to `vip_profile.preferences` and `vip_profile.mobility_aids`.
+
+## Services Layer
+
+`src/services/tripService.ts` — all trip/match/availability operations:
+
+**Traveler:** `createTripRequest`, `getTravelerTrips` (with joined match + volunteer data), `cancelTripRequest`
+
+**Volunteer:** `getAvailableTripRequests`, `offerHelpForTrip` (creates match, updates trip to MATCHED, sets volunteer unavailable), `getVolunteerMatches` (with joined traveler profile data), `cancelVolunteerOffer`, `completeTrip`
+
+**Availability:** `setVolunteerAvailability`, `getVolunteerAvailability`
+
+**Real-time:** `subscribeToTripRequests` (INSERT events on `trip_request`), `subscribeToTripMatches` (all events on `matches` filtered by trip)
+
+## Matching Flow
+
+Two matching approaches coexist:
+1. **Client-side (current UI):** Volunteer browses pending trips on `volunteer-home` → taps "Offer to Help" → `offerHelpForTrip` creates match client-side with race condition protection.
+2. **Server-side (DB function):** `create_matches_for_trip` auto-matches based on volunteer `preferences` JSON (preferred routes, availability windows by day-of-week and time). Called by `volunteer_decline_match` to re-match. Volunteer confirms via `volunteer_accept_match` or declines via `volunteer_decline_match`.
+
+**Note:** The server-side functions expect `volunteer_profile.preferences` to contain `{ active: bool, preferred_routes: [{from, to}], availability: [{dow, start, end}] }`. The UI currently does not populate these structured fields — the profile screen saves free-text preferences instead.
+
+## Not Yet Implemented
+
+These tables exist in the schema but have no UI:
+- `messages` — chat between match participants (RLS policies are configured)
+- `reviews` — post-trip ratings
+- `locations` — real-time GPS tracking
 
 ## Key Configuration
 

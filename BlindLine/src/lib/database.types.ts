@@ -27,20 +27,20 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          mobility_aids: string | null;
-          preferences: string | null;
+          mobility_aids: unknown;
+          preferences: unknown;
           created_at: string | null;
         };
         Insert: {
           id?: string;
           user_id: string;
-          mobility_aids?: string | null;
-          preferences?: string | null;
+          mobility_aids?: unknown;
+          preferences?: unknown;
           created_at?: string | null;
         };
         Update: {
-          mobility_aids?: string | null;
-          preferences?: string | null;
+          mobility_aids?: unknown;
+          preferences?: unknown;
         };
         Relationships: [];
       };
@@ -49,7 +49,7 @@ export interface Database {
           id: string;
           user_id: string;
           experience: string | null;
-          preferences: string | null;
+          preferences: unknown;
           is_available: boolean;
           created_at: string | null;
         };
@@ -57,13 +57,13 @@ export interface Database {
           id?: string;
           user_id: string;
           experience?: string | null;
-          preferences?: string | null;
+          preferences?: unknown;
           is_available?: boolean;
           created_at?: string | null;
         };
         Update: {
           experience?: string | null;
-          preferences?: string | null;
+          preferences?: unknown;
           is_available?: boolean;
         };
         Relationships: [];
