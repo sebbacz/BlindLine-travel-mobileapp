@@ -100,6 +100,7 @@ export interface Database {
           id: string;
           trip_request_id: string;
           volunteer_id: string;
+          vip_user_id: string;
           matched_at: string | null;
           status: MatchStatus;
         };
@@ -107,6 +108,7 @@ export interface Database {
           id?: string;
           trip_request_id: string;
           volunteer_id: string;
+          vip_user_id: string;
           matched_at?: string | null;
           status?: MatchStatus;
         };

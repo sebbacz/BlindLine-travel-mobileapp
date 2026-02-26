@@ -20,6 +20,7 @@ export interface Match {
   id: string;
   trip_request_id: string;
   volunteer_id: string;
+  vip_user_id: string;
   matched_at: string | null;
   status: MatchStatus;
 }
@@ -177,7 +178,7 @@ export async function offerHelpForTrip(tripId: string, volunteerId: string): Pro
   // First check if trip is still pending
   const { data: trip, error: tripError } = await supabase
     .from('trip_request')
-    .select('status')
+    .select('status, vip_user_id')
     .eq('id', tripId)
     .single();
 
@@ -205,6 +206,7 @@ export async function offerHelpForTrip(tripId: string, volunteerId: string): Pro
     .insert({
       trip_request_id: tripId,
       volunteer_id: volunteerId,
+      vip_user_id: trip.vip_user_id,
       matched_at: new Date().toISOString(),
       status: 'ACTIVE' as MatchStatus,
     })
