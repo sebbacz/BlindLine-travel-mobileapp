@@ -4,8 +4,10 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 export default function LandingScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const router = useRouter();
@@ -31,13 +33,9 @@ export default function LandingScreen() {
               accessibilityLabel="BlindLine train logo"
             />
           </View>
-          <Text style={styles.appName}>BlindLine</Text>
-          <Text style={styles.tagline}>
-            Travel together, travel freely
-          </Text>
-          <Text style={styles.description}>
-            Connecting visually impaired travelers with volunteers for seamless train journeys across Belgium
-          </Text>
+          <Text style={styles.appName}>{t('landing.appName')}</Text>
+          <Text style={styles.tagline}>{t('landing.tagline')}</Text>
+          <Text style={styles.description}>{t('landing.description')}</Text>
         </View>
 
         {/* Main Action Cards */}
@@ -46,18 +44,18 @@ export default function LandingScreen() {
             style={[styles.actionCard, { borderColor: tintColor }]}
             onPress={handleCardPress}
             accessibilityRole="button"
-            accessibilityLabel="I need travel assistance. Tap to find a volunteer companion for your journey"
+            accessibilityLabel={t('landing.needAssistance.description')}
             accessibilityHint="Opens the login screen"
           >
             <View style={[styles.iconCircle, { backgroundColor: tintColor }]}>
               <FontAwesome name="eye-slash" size={32} color="#fff" />
             </View>
-            <Text style={styles.cardTitle}>I Need Assistance</Text>
+            <Text style={styles.cardTitle}>{t('landing.needAssistance.title')}</Text>
             <Text style={styles.cardDescription}>
-              Find a volunteer companion to travel with you on your train journey
+              {t('landing.needAssistance.description')}
             </Text>
             <View style={[styles.cardButton, { backgroundColor: tintColor }]}>
-              <Text style={styles.cardButtonText}>Request a Trip</Text>
+              <Text style={styles.cardButtonText}>{t('landing.needAssistance.button')}</Text>
             </View>
           </TouchableOpacity>
 
@@ -65,34 +63,34 @@ export default function LandingScreen() {
             style={[styles.actionCard, { borderColor: '#4CAF50' }]}
             onPress={handleCardPress}
             accessibilityRole="button"
-            accessibilityLabel="I want to volunteer. Tap to help someone travel safely"
+            accessibilityLabel={t('landing.wantToHelp.description')}
             accessibilityHint="Opens the login screen"
           >
             <View style={[styles.iconCircle, { backgroundColor: '#4CAF50' }]}>
               <FontAwesome name="heart" size={32} color="#fff" />
             </View>
-            <Text style={styles.cardTitle}>I Want to Help</Text>
+            <Text style={styles.cardTitle}>{t('landing.wantToHelp.title')}</Text>
             <Text style={styles.cardDescription}>
-              Volunteer your time to accompany a visually impaired traveler
+              {t('landing.wantToHelp.description')}
             </Text>
             <View style={[styles.cardButton, { backgroundColor: '#4CAF50' }]}>
-              <Text style={styles.cardButtonText}>Become a Volunteer</Text>
+              <Text style={styles.cardButtonText}>{t('landing.wantToHelp.button')}</Text>
             </View>
           </TouchableOpacity>
         </View>
 
         {/* Quick Features */}
         <View style={styles.featuresSection}>
-          <Text style={styles.sectionTitle}>How It Works</Text>
+          <Text style={styles.sectionTitle}>{t('landing.howItWorks.title')}</Text>
 
           <View style={styles.featureItem}>
             <View style={[styles.featureIcon, { backgroundColor: '#E3F2FD' }]}>
               <FontAwesome name="calendar-plus-o" size={24} color={tintColor} />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Plan Your Trip</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.planYourTrip.title')}</Text>
               <Text style={styles.featureDescription}>
-                Enter your departure, destination, and preferred travel time
+                {t('landing.howItWorks.planYourTrip.description')}
               </Text>
             </View>
           </View>
@@ -102,9 +100,9 @@ export default function LandingScreen() {
               <FontAwesome name="handshake-o" size={24} color="#4CAF50" />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Get Matched</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.getMatched.title')}</Text>
               <Text style={styles.featureDescription}>
-                Our platform finds a verified volunteer traveling the same route
+                {t('landing.howItWorks.getMatched.description')}
               </Text>
             </View>
           </View>
@@ -114,9 +112,9 @@ export default function LandingScreen() {
               <FontAwesome name="comments" size={24} color="#FF9800" />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Connect & Confirm</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.connectAndConfirm.title')}</Text>
               <Text style={styles.featureDescription}>
-                Chat with your match and confirm the meeting point
+                {t('landing.howItWorks.connectAndConfirm.description')}
               </Text>
             </View>
           </View>
@@ -126,9 +124,9 @@ export default function LandingScreen() {
               <FontAwesome name="train" size={24} color="#9C27B0" />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Travel Together</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.travelTogether.title')}</Text>
               <Text style={styles.featureDescription}>
-                Meet at the station and enjoy your journey with confidence
+                {t('landing.howItWorks.travelTogether.description')}
               </Text>
             </View>
           </View>
@@ -136,11 +134,9 @@ export default function LandingScreen() {
 
         {/* Partner Section */}
         <View style={styles.partnerSection}>
-          <Text style={styles.partnerText}>
-            A Markgrave Initiative
-          </Text>
+          <Text style={styles.partnerText}>{t('landing.partner.initiative')}</Text>
           <Text style={styles.partnerSubtext}>
-            Working together for accessible travel
+            {t('landing.partner.accessibleTravel')}
           </Text>
         </View>
       </View>

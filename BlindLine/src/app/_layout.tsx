@@ -9,6 +9,8 @@ import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { I18nextProvider } from 'react-i18next';
+import i18n from '../core/i18n';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -45,9 +47,11 @@ export default function RootLayout() {
   }
 
   return (
-    <AuthProvider>
-      <RootLayoutNav />
-    </AuthProvider>
+    <I18nextProvider i18n={i18n}>
+      <AuthProvider>
+        <RootLayoutNav />
+      </AuthProvider>
+    </I18nextProvider>
   );
 }
 
