@@ -35,7 +35,11 @@ Android native builds use Gradle from the repo root (`gradlew`/`gradlew.bat`).
 **Routing:** Expo Router with file-based routing in `src/app/`. Route groups use parenthesized folders:
 - `(auth)/` — pre-login flow: intro screen (`index`), landing page (`landing`), login, register (stack navigator)
 - `(onboarding)/` — traveler onboarding: welcome, vision, mobility, assistance, language (stack navigator)
-- `(tabs)/` — main app with bottom tab navigator (Home, My Trips, Profile)
+- `(tabs)/` — main app with bottom tab navigator; tabs are role-specific:
+  - Travelers: Home (`index`), My Trips (`two`), Profile (`profile`)
+  - Volunteers: Home (`volunteer-home`), My Volunteering (`volunteer-trips`), Profile (`profile`)
+- `(main)/` — unused route group (legacy `match-traveler` screen)
+- `/request-trip` — modal screen for travelers to create a new trip request
 
 The root layout (`src/app/_layout.tsx`) wraps the app in `AuthProvider` and handles auth-based routing: redirects to `/(auth)` (intro screen) when not authenticated, checks onboarding status for travelers, and redirects to `/(tabs)` when ready (via `useSegments` + `useRouter`).
 
@@ -53,17 +57,32 @@ The app uses Supabase for authentication and data storage.
 
 **Client setup:** `src/lib/supabase.ts` — singleton client using `@supabase/supabase-js` with AsyncStorage for session persistence. Credentials are read from `expo-constants` extra config.
 
-**Database types:** `src/lib/database.types.ts` — TypeScript types mirroring the Supabase schema, used as a generic parameter on `createClient<Database>()` for full type safety on all queries.
+**Database types:** `src/lib/database.types.ts` — TypeScript types mirroring the Supabase schema, used as a generic parameter on `createClient<Database>()` for full type safety on all queries. The `preferences` and `mobility_aids` columns are typed as `unknown` (jsonb — Supabase returns parsed objects, not strings). When saving to these columns, pass plain objects — do NOT `JSON.stringify()` (Supabase handles serialization).
 
 **Database schema (8 tables):**
 - `users` — id (FK auth.users), email, phone
-- `vip_profile` — traveler profile (mobility_aids, preferences), linked via user_id
-- `volunteer_profile` — volunteer profile (experience, preferences), linked via user_id
-- `trip_request` — departure/arrival station, time, status (PENDING/MATCHED/CANCELED/COMPLETED)
-- `matches` — links trip_request to volunteer, status (ACTIVE/CANCELED/COMPLETED)
-- `messages` — chat messages within a match
-- `reviews` — post-trip ratings (1-5) between users
-- `locations` — real-time GPS tracking within a match
+- `vip_profile` — traveler profile: `mobility_aids` (jsonb array), `preferences` (jsonb object with `visual_impairment`, `assistance_needs`, `language`), linked via user_id
+- `volunteer_profile` — volunteer profile: `experience` (text), `is_available` (boolean), `preferences` (jsonb object — see Volunteer Preferences Format below), linked via user_id
+- `trip_request` — departure/arrival station, departure_time, status enum (PENDING/MATCHED/CANCELED/COMPLETED), vip_user_id FK. Unique constraint on `matches.trip_request_id` (one match per trip).
+- `matches` — links trip_request to volunteer, `vip_user_id` (denormalized FK to auth.users — required to avoid RLS circular reference), matched_at timestamp, status enum (ACTIVE/CANCELED/COMPLETED)
+- `messages` — chat messages within a match (not yet implemented in UI)
+- `reviews` — post-trip ratings 1-5 between users (not yet implemented in UI)
+- `locations` — real-time GPS tracking within a match (not yet implemented in UI)
+
+**Volunteer Preferences Format** (`volunteer_profile.preferences` jsonb):
+```json
+{
+  "active": true,
+  "availability": [{"dow": 1, "start": "08:00", "end": "18:00"}],
+  "preferred_routes": [{"from": "Antwerp-Central", "to": "Brussels-North"}],
+  "languages": ["english", "dutch"],
+  "assistance": ["finding_platform", "boarding_train"],
+  "contact": "phone"
+}
+```
+- `dow` = day of week (0=Sun, 1=Mon, ..., 6=Sat)
+- `preferred_routes` = specific from→to station pairs (not a flat list)
+- The `create_matches_for_trip` DB function queries these fields for matching
 
 **Auth flow (sign-up):** Three sequential steps in `AuthContext.signUp`:
 1. `supabase.auth.signUp()` — creates auth user
@@ -74,9 +93,25 @@ The `onAuthStateChange` listener then fires and calls `fetchUserProfile` to popu
 
 **Environment config:** `BlindLine/app.config.ts` reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from env vars and exposes them via `extra`. Credentials are stored in `BlindLine/.env.local` (gitignored).
 
-**RLS:** Row Level Security is enabled on all tables. Policies and GRANTs must be configured in Supabase for each table the app accesses. Currently configured:
-- `users` — UPDATE policy `auth.uid() = id`; GRANT UPDATE (email, phone) to authenticated
-- `vip_profile` — UPDATE allowed for own rows (used by onboarding and profile preferences editing)
+**RLS:** Row Level Security is enabled on all tables.
+
+Summary:
+- `users` — SELECT own row OR matched partner (`id IN (SELECT volunteer_id FROM matches WHERE vip_user_id = auth.uid())` and vice versa); INSERT/UPDATE own row
+- `vip_profile` — SELECT own row OR matched volunteer (`user_id IN (SELECT vip_user_id FROM matches WHERE volunteer_id = auth.uid())`); INSERT/UPDATE own row
+- `volunteer_profile` — SELECT/INSERT/UPDATE own row
+- `trip_request` — SELECT own trips (`vip_user_id`) OR trips where volunteer is matched (`id IN (SELECT trip_request_id FROM matches WHERE volunteer_id = auth.uid())`); INSERT/UPDATE own row
+- `matches` — SELECT own matches (`volunteer_id = auth.uid() OR vip_user_id = auth.uid()`); UPDATE for assigned volunteer only
+- `messages` — SELECT/INSERT for match participants, INSERT requires `sender_id = auth.uid()`
+
+**Critical RLS pattern — no cross-table cycles:** `matches` and `trip_request` previously had a circular RLS dependency (each policy queried the other table, causing `42P17` infinite recursion). The fix was to denormalize `vip_user_id` onto the `matches` table. This allows `matches_select_own` to check traveler access via `vip_user_id = auth.uid()` directly, without querying `trip_request`. All policies that previously used `EXISTS (JOIN matches JOIN trip_request ...)` were rewritten to use `IN (SELECT ... FROM matches)` only, with no back-reference to `trip_request`. Never reintroduce a policy on `matches` that queries `trip_request`, or vice versa.
+
+**Server-side functions (security definer):**
+- `create_matches_for_trip(p_trip_id uuid)` — auto-matches a PENDING trip to the best available volunteer based on preferred_routes, availability windows (dow + time range), and is_available flag. Creates one match (ACTIVE) including `vip_user_id` (copied from `trip_request.vip_user_id`). Trip stays PENDING until volunteer accepts. Checks for existing match before inserting (idempotent). Called automatically by DB trigger `trg_match_on_trip_insert` on trip_request INSERT.
+- `volunteer_accept_match(p_match_id uuid)` — volunteer confirms a pending match; sets trip to MATCHED.
+- `volunteer_decline_match(p_match_id uuid)` — volunteer declines; cancels the match. Trip stays PENDING for potential re-matching.
+- `trigger_match_on_trip_insert()` — trigger function that calls `create_matches_for_trip(NEW.id)` after each trip_request INSERT.
+
+**DB trigger:** `trg_match_on_trip_insert` — AFTER INSERT on `trip_request`, calls `create_matches_for_trip`. This means matching happens automatically server-side when a traveler creates a trip. The client does NOT call the RPC manually.
 
 ## Navigation Flow
 
@@ -89,16 +124,78 @@ Post-login:
   Traveler with onboarding   → (tabs)
   Volunteer                  → (tabs)
 
-(tabs) bottom navbar: Home | My Trips | Profile
+Traveler tabs:  Home | My Trips | Profile
+Volunteer tabs: Home | My Volunteering | Profile
 ```
 
 **Pre-auth screens:** `(auth)/index` shows a brief intro/welcome with a "Continue" button. `(auth)/landing` shows the full app showcase (hero, both action cards, how it works) — tapping either card navigates to login.
 
-**Post-auth Home:** `(tabs)/index` is role-specific — travelers see only the "I Need Assistance" card, volunteers see only the "I Want to Help" card.
+**Post-auth Home (traveler):** `(tabs)/index` — "I Need Assistance" card that navigates to `/request-trip`.
 
-**Profile tab:** `(tabs)/profile` shows user avatar, email, user type badge. Email and phone are editable (saves to `users` table). For travelers, all onboarding preferences (visual impairment, mobility aids, assistance needs, language) are displayed as interactive option cards and can be changed (saves to `vip_profile`). Log out button at the bottom.
+**Post-auth Home (volunteer):** `(tabs)/volunteer-home` — availability toggle, list of pending trip requests (real-time via Supabase channel subscription), "Offer to Help" button per trip. This is the manual matching flow (legacy, still functional).
 
-**Onboarding:** `(onboarding)/` flow with `OnboardingProvider` context (`src/context/OnboardingContext.tsx`). Collects visual impairment (single-select), mobility aids (multi-select), assistance needs (multi-select), and language (single-select). Saves as JSON to `vip_profile.preferences` and `vip_profile.mobility_aids`.
+**Request Trip:** `/request-trip` — modal screen with departure/arrival station dropdowns (15 Belgian stations), date/time pickers. Creates a `trip_request` row with status PENDING. DB trigger auto-matches a volunteer.
+
+**My Trips (traveler):** `(tabs)/two` — upcoming vs past trips, status badges (PENDING/MATCHED/COMPLETED/CANCELED), volunteer contact info when matched, cancel button.
+
+**My Volunteering (volunteer):** `(tabs)/volunteer-trips` — three sections:
+1. **Pending Requests** (orange, bell icon) — auto-matched trips awaiting accept/decline (match ACTIVE + trip PENDING). Shows Accept/Decline buttons.
+2. **Active Commitments** — accepted trips (match ACTIVE + trip MATCHED). Shows Complete/Cancel buttons.
+3. **Past Trips** — completed or canceled. Read-only with impact stats.
+
+Traveler info (email, phone, mobility aids, preferences) is displayed on each trip card using formatted labels.
+
+**Profile tab:** `(tabs)/profile` shows user avatar, email, user type badge. Email and phone are editable (saves to `users` table). For travelers, all onboarding preferences are displayed as interactive option cards and can be changed (saves to `vip_profile`). For volunteers:
+- Availability windows — structured day-of-week + time range picker (add/remove windows)
+- Preferred routes — from→to station pair picker using dropdown lists (15 Belgian stations)
+- Languages spoken — multi-select (Dutch, English, French)
+- Comfortable assisting with — multi-select (finding platform, boarding train, finding seat, station guidance, announcements)
+- Preferred contact method — single-select (in-app chat, phone, SMS)
+All saved as structured jsonb to `volunteer_profile.preferences` (plain objects, not JSON.stringify).
+
+**Onboarding:** `(onboarding)/` flow with `OnboardingProvider` context (`src/context/OnboardingContext.tsx`). Collects visual impairment (single-select), mobility aids (multi-select), assistance needs (multi-select), and language (single-select). Saves as jsonb to `vip_profile.preferences` and `vip_profile.mobility_aids`.
+
+## Services Layer
+
+`src/services/tripService.ts` — all trip/match/availability operations:
+
+**Traveler:** `createTripRequest` (inserts trip, trigger handles matching), `getTravelerTrips` (with joined match + volunteer data), `cancelTripRequest`
+
+**Volunteer:** `getAvailableTripRequests` (PENDING trips for manual browse), `offerHelpForTrip` (manual match — creates match client-side, legacy flow), `getVolunteerMatches` (all matches with joined traveler profile data, filters out trips that fail RLS), `cancelVolunteerOffer`, `completeTrip`
+
+**Match accept/decline:** `acceptMatch(matchId)` — calls `volunteer_accept_match` RPC; `declineMatch(matchId)` — calls `volunteer_decline_match` RPC
+
+**Availability:** `setVolunteerAvailability`, `getVolunteerAvailability`
+
+**Real-time:** `subscribeToTripRequests` (INSERT events on `trip_request`), `subscribeToTripMatches` (all events on `matches` filtered by trip)
+
+## Matching Flow
+
+**Primary flow (server-side auto-matching):**
+1. Traveler creates trip → PENDING
+2. DB trigger fires `create_matches_for_trip` → finds best volunteer (by routes + availability + is_available) → creates match (ACTIVE), trip stays PENDING
+3. Volunteer opens "My Volunteering" → sees trip in "Pending Requests"
+4. Accept → `volunteer_accept_match` RPC → trip becomes MATCHED
+5. Decline → `volunteer_decline_match` RPC → match CANCELED, trip stays PENDING
+
+**Secondary flow (manual, legacy):**
+Volunteer browses PENDING trips on `volunteer-home` → "Offer to Help" → `offerHelpForTrip` creates match + sets trip to MATCHED directly (bypasses accept/decline).
+
+## Belgian Stations
+
+15 stations used across request-trip and volunteer profile:
+Brussels-Central, Brussels-Midi, Brussels-North, Antwerp-Central, Ghent-Sint-Pieters, Bruges, Leuven, Liège-Guillemins, Charleroi-South, Namur, Mechelen, Ostend, Hasselt, Mons, Kortrijk
+
+## Not Yet Implemented
+
+These tables exist in the schema but have no UI:
+- `messages` — chat between match participants (RLS policies are configured)
+- `reviews` — post-trip ratings
+- `locations` — real-time GPS tracking
+
+## Known Issues
+
+- `src/app/(main)/_layout.tsx` has a pre-existing TypeScript error (`isOnboardingCompleted` doesn't exist on `AuthContextType`). This file is in an unused route group.
 
 ## Key Configuration
 

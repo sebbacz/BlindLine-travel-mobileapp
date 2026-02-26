@@ -1,7 +1,7 @@
 build/reports/
 build/reports/problems
 .idea/misc.xml
-
+/BlindLine/package-lock.json
 # Claude
 #CLAUDE.md
 

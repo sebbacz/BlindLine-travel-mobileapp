@@ -27,20 +27,20 @@ export interface Database {
         Row: {
           id: string;
           user_id: string;
-          mobility_aids: string | null;
-          preferences: string | null;
+          mobility_aids: unknown;
+          preferences: unknown;
           created_at: string | null;
         };
         Insert: {
           id?: string;
           user_id: string;
-          mobility_aids?: string | null;
-          preferences?: string | null;
+          mobility_aids?: unknown;
+          preferences?: unknown;
           created_at?: string | null;
         };
         Update: {
-          mobility_aids?: string | null;
-          preferences?: string | null;
+          mobility_aids?: unknown;
+          preferences?: unknown;
         };
         Relationships: [];
       };
@@ -49,7 +49,7 @@ export interface Database {
           id: string;
           user_id: string;
           experience: string | null;
-          preferences: string | null;
+          preferences: unknown;
           is_available: boolean;
           created_at: string | null;
         };
@@ -57,13 +57,13 @@ export interface Database {
           id?: string;
           user_id: string;
           experience?: string | null;
-          preferences?: string | null;
+          preferences?: unknown;
           is_available?: boolean;
           created_at?: string | null;
         };
         Update: {
           experience?: string | null;
-          preferences?: string | null;
+          preferences?: unknown;
           is_available?: boolean;
         };
         Relationships: [];
@@ -100,6 +100,7 @@ export interface Database {
           id: string;
           trip_request_id: string;
           volunteer_id: string;
+          vip_user_id: string;
           matched_at: string | null;
           status: MatchStatus;
         };
@@ -107,6 +108,7 @@ export interface Database {
           id?: string;
           trip_request_id: string;
           volunteer_id: string;
+          vip_user_id: string;
           matched_at?: string | null;
           status?: MatchStatus;
         };
@@ -188,7 +190,18 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      volunteer_accept_match: {
+        Args: { p_match_id: string };
+        Returns: undefined;
+      };
+      volunteer_decline_match: {
+        Args: { p_match_id: string };
+        Returns: undefined;
+      };
+      create_matches_for_trip: {
+        Args: { p_trip_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       trip_status: TripStatus;

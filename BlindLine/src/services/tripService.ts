@@ -12,14 +12,15 @@ export interface TripRequest {
   // Joined fields
   traveler_email?: string;
   traveler_phone?: string | null;
-  traveler_mobility_aids?: string | null;
-  traveler_preferences?: string | null;
+  traveler_mobility_aids?: string[] | null;
+  traveler_preferences?: Record<string, unknown> | null;
 }
 
 export interface Match {
   id: string;
   trip_request_id: string;
   volunteer_id: string;
+  vip_user_id: string;
   matched_at: string | null;
   status: MatchStatus;
 }
@@ -60,6 +61,9 @@ export async function createTripRequest(data: {
     .single();
 
   if (error) throw error;
+
+  // Auto-matching is handled by the DB trigger (trg_match_on_trip_insert)
+
   return trip;
 }
 
@@ -174,7 +178,7 @@ export async function offerHelpForTrip(tripId: string, volunteerId: string): Pro
   // First check if trip is still pending
   const { data: trip, error: tripError } = await supabase
     .from('trip_request')
-    .select('status')
+    .select('status, vip_user_id')
     .eq('id', tripId)
     .single();
 
@@ -202,6 +206,7 @@ export async function offerHelpForTrip(tripId: string, volunteerId: string): Pro
     .insert({
       trip_request_id: tripId,
       volunteer_id: volunteerId,
+      vip_user_id: trip.vip_user_id,
       matched_at: new Date().toISOString(),
       status: 'ACTIVE' as MatchStatus,
     })
@@ -270,21 +275,49 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
     .select('user_id, mobility_aids, preferences')
     .in('user_id', travelerIds);
 
-  return matches.map(match => {
-    const trip = trips?.find(t => t.id === match.trip_request_id);
-    const traveler = trip ? travelers?.find(u => u.id === trip.vip_user_id) : null;
-    const travelerProfile = trip ? travelerProfiles?.find(p => p.user_id === trip.vip_user_id) : null;
-    return {
-      ...trip!,
-      traveler_email: traveler?.email || undefined,
-      traveler_phone: traveler?.phone || undefined,
-      traveler_mobility_aids: travelerProfile?.mobility_aids || undefined,
-      traveler_preferences: travelerProfile?.preferences || undefined,
-      match: {
-        ...match,
-      },
-    };
-  });
+  return matches
+    .map(match => {
+      const trip = trips?.find(t => t.id === match.trip_request_id);
+      // Skip matches where the trip couldn't be loaded (e.g. RLS restriction)
+      if (!trip) return null;
+
+      const traveler = travelers?.find(u => u.id === trip.vip_user_id) ?? null;
+      const travelerProfile = travelerProfiles?.find(p => p.user_id === trip.vip_user_id) ?? null;
+
+      // Parse mobility_aids: could be a JSON string or already-parsed array
+      let mobilityAids: string[] | null = null;
+      if (travelerProfile?.mobility_aids) {
+        const raw = travelerProfile.mobility_aids;
+        if (Array.isArray(raw)) {
+          mobilityAids = raw;
+        } else if (typeof raw === 'string') {
+          try { mobilityAids = JSON.parse(raw); } catch { mobilityAids = null; }
+        }
+      }
+
+      // Parse preferences: could be a JSON string or already-parsed object
+      let preferences: Record<string, unknown> | null = null;
+      if (travelerProfile?.preferences) {
+        const raw = travelerProfile.preferences;
+        if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
+          preferences = raw as Record<string, unknown>;
+        } else if (typeof raw === 'string') {
+          try { preferences = JSON.parse(raw); } catch { preferences = null; }
+        }
+      }
+
+      return {
+        ...trip,
+        traveler_email: traveler?.email || undefined,
+        traveler_phone: traveler?.phone || undefined,
+        traveler_mobility_aids: mobilityAids,
+        traveler_preferences: preferences,
+        match: {
+          ...match,
+        },
+      };
+    })
+    .filter((t) => t !== null) as TripWithMatch[];
 }
 
 /**
@@ -341,6 +374,30 @@ export async function completeTrip(tripId: string): Promise<void> {
     .update({ status: 'COMPLETED' as MatchStatus })
     .eq('trip_request_id', tripId)
     .eq('status', 'ACTIVE');
+}
+
+// ==================== MATCH ACCEPT / DECLINE ====================
+
+/**
+ * Volunteer accepts a pending match (calls server-side RPC).
+ * Sets the trip_request status to MATCHED.
+ */
+export async function acceptMatch(matchId: string): Promise<void> {
+  const { error } = await supabase.rpc('volunteer_accept_match', {
+    p_match_id: matchId,
+  });
+  if (error) throw error;
+}
+
+/**
+ * Volunteer declines a pending match (calls server-side RPC).
+ * Cancels the match; trip stays PENDING for re-matching.
+ */
+export async function declineMatch(matchId: string): Promise<void> {
+  const { error } = await supabase.rpc('volunteer_decline_match', {
+    p_match_id: matchId,
+  });
+  if (error) throw error;
 }
 
 // ==================== VOLUNTEER AVAILABILITY ====================
