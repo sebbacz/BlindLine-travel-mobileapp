@@ -33,11 +33,30 @@ const LANGUAGE_OPTIONS = [
   { key: 'french', label: 'French', icon: 'comment' as const },
 ];
 
-const CONTACT_OPTIONS = [
-  { key: 'chat', label: 'In-app chat', icon: 'comment' as const },
-  { key: 'phone', label: 'Phone call', icon: 'phone' as const },
-  { key: 'sms', label: 'SMS', icon: 'envelope' as const },
+const AVAILABILITY_OPTIONS = [
+  { key: 'weekdays_morning', label: 'Weekdays (Morning)', icon: 'sun-o' as const },
+  { key: 'weekdays_afternoon', label: 'Weekdays (Afternoon)', icon: 'cloud' as const },
+  { key: 'weekdays_evening', label: 'Weekdays (Evening)', icon: 'moon-o' as const },
+  { key: 'weekends', label: 'Weekends', icon: 'calendar' as const },
 ];
+
+const STATION_OPTIONS = [
+  'Brussels-Central',
+  'Brussels-Midi',
+  'Brussels-North',
+  'Antwerp-Central',
+  'Ghent-Sint-Pieters',
+  'Bruges',
+  'Leuven',
+  'Liège-Guillemins',
+  'Charleroi-South',
+  'Namur',
+  'Mechelen',
+  'Ostend',
+  'Hasselt',
+  'Mons',
+  'Kortrijk',
+].map(station => ({ key: station.toLowerCase().replace(/-/g, '_'), label: station, icon: 'building' as const}));;
 
 export default function ProfileScreen() {
   const colorScheme = useColorScheme();
@@ -71,24 +90,18 @@ export default function ProfileScreen() {
   const isVolunteer = user?.userType === 'volunteer';
 
   // Volunteer profile state
-  const [volunteerMotivation, setVolunteerMotivation] = useState('');
-  const [volunteerExperience, setVolunteerExperience] = useState('');
-  const [volunteerAvailability, setVolunteerAvailability] = useState('');
-  const [volunteerStations, setVolunteerStations] = useState('');
+  const [volunteerAvailability, setVolunteerAvailability] = useState<string[]>([]);
+  const [volunteerStations, setVolunteerStations] = useState<string[]>([]);
   const [volunteerLanguages, setVolunteerLanguages] = useState<string[]>([]);
   const [volunteerAssistance, setVolunteerAssistance] = useState<string[]>([]);
-  const [volunteerContact, setVolunteerContact] = useState<string | null>(null);
   const [isSavingVolunteer, setIsSavingVolunteer] = useState(false);
   const [volunteerChanged, setVolunteerChanged] = useState(false);
 
   const [origVolunteerPrefs, setOrigVolunteerPrefs] = useState({
-    motivation: '',
-    experience: '',
-    availability: '',
-    stations: '',
+    availability: [] as string[],
+    stations: [] as string[],
     languages: [] as string[],
     assistance: [] as string[],
-    contact: null as string | null,
   });
 
   const loadTravelerPreferences = useCallback(async () => {
@@ -131,18 +144,16 @@ export default function ProfileScreen() {
     if (!user || !isVolunteer) return;
     const { data } = await supabase
       .from('volunteer_profile')
-      .select('experience, preferences')
+      .select('preferences')
       .eq('user_id', user.id)
       .maybeSingle();
 
     if (data) {
       let parsedPrefs: {
-        motivation?: string;
-        availability?: string;
-        stations?: string;
+        availability?: string[] | string;
+        stations?: string[] | string;
         languages?: string[];
         assistance?: string[];
-        contact?: string;
       } = {};
 
       if (data.preferences) {
@@ -151,29 +162,20 @@ export default function ProfileScreen() {
         } catch { /* ignore */ }
       }
 
-      const motivation = parsedPrefs.motivation ?? '';
-      const availability = parsedPrefs.availability ?? '';
-      const stations = parsedPrefs.stations ?? '';
+      const availability = Array.isArray(parsedPrefs.availability) ? parsedPrefs.availability : (parsedPrefs.availability ? [parsedPrefs.availability] : []);
+      const stations = Array.isArray(parsedPrefs.stations) ? parsedPrefs.stations : (parsedPrefs.stations ? [parsedPrefs.stations] : []);
       const languages = parsedPrefs.languages ?? [];
       const assistance = parsedPrefs.assistance ?? [];
-      const contact = parsedPrefs.contact ?? null;
-      const experience = data.experience ?? '';
 
-      setVolunteerMotivation(motivation);
       setVolunteerAvailability(availability);
       setVolunteerStations(stations);
       setVolunteerLanguages(languages);
       setVolunteerAssistance(assistance);
-      setVolunteerContact(contact);
-      setVolunteerExperience(experience);
       setOrigVolunteerPrefs({
-        motivation,
-        experience,
         availability,
         stations,
         languages,
         assistance,
-        contact,
       });
       setVolunteerChanged(false);
     }
@@ -202,22 +204,16 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!isVolunteer) return;
     const changed =
-      volunteerMotivation !== origVolunteerPrefs.motivation ||
-      volunteerExperience !== origVolunteerPrefs.experience ||
-      volunteerAvailability !== origVolunteerPrefs.availability ||
-      volunteerStations !== origVolunteerPrefs.stations ||
-      volunteerContact !== origVolunteerPrefs.contact ||
+      JSON.stringify(volunteerAvailability.slice().sort()) !== JSON.stringify(origVolunteerPrefs.availability.slice().sort()) ||
+      JSON.stringify(volunteerStations.slice().sort()) !== JSON.stringify(origVolunteerPrefs.stations.slice().sort()) ||
       JSON.stringify(volunteerLanguages.slice().sort()) !== JSON.stringify(origVolunteerPrefs.languages.slice().sort()) ||
       JSON.stringify(volunteerAssistance.slice().sort()) !== JSON.stringify(origVolunteerPrefs.assistance.slice().sort());
     setVolunteerChanged(changed);
   }, [
-    volunteerMotivation,
-    volunteerExperience,
     volunteerAvailability,
     volunteerStations,
     volunteerLanguages,
     volunteerAssistance,
-    volunteerContact,
     origVolunteerPrefs,
     isVolunteer,
   ]);
@@ -275,18 +271,15 @@ export default function ProfileScreen() {
     setIsSavingVolunteer(true);
     try {
       const preferences = JSON.stringify({
-        motivation: volunteerMotivation,
         availability: volunteerAvailability,
         stations: volunteerStations,
         languages: volunteerLanguages,
         assistance: volunteerAssistance,
-        contact: volunteerContact,
       });
 
       const { error } = await supabase
         .from('volunteer_profile')
         .update({
-          experience: volunteerExperience || null,
           preferences,
         })
         .eq('user_id', user.id);
@@ -294,13 +287,10 @@ export default function ProfileScreen() {
       if (error) throw error;
 
       setOrigVolunteerPrefs({
-        motivation: volunteerMotivation,
-        experience: volunteerExperience,
         availability: volunteerAvailability,
         stations: volunteerStations,
         languages: volunteerLanguages,
         assistance: volunteerAssistance,
-        contact: volunteerContact,
       });
       setVolunteerChanged(false);
       Alert.alert('Saved', 'Your volunteer profile has been updated.');
@@ -583,51 +573,63 @@ export default function ProfileScreen() {
               </Text>
             </View>
 
-            <Text style={styles.prefGroupLabel}>Motivation</Text>
-            <TextInput
-              style={[styles.fieldInput, styles.notesInput, { color: textColor, borderColor: tintColor }]}
-              value={volunteerMotivation}
-              onChangeText={setVolunteerMotivation}
-              placeholder="Why do you want to volunteer?"
-              placeholderTextColor="#999"
-              multiline={true}
-              numberOfLines={4}
-              textAlignVertical="top"
-              accessibilityLabel="Volunteer motivation"
-            />
-
-            <Text style={styles.prefGroupLabel}>Experience</Text>
-            <TextInput
-              style={[styles.fieldInput, styles.notesInput, { color: textColor, borderColor: tintColor }]}
-              value={volunteerExperience}
-              onChangeText={setVolunteerExperience}
-              placeholder="Any relevant experience?"
-              placeholderTextColor="#999"
-              multiline={true}
-              numberOfLines={4}
-              textAlignVertical="top"
-              accessibilityLabel="Volunteer experience"
-            />
-
             <Text style={styles.prefGroupLabel}>Availability window</Text>
-            <TextInput
-              style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
-              value={volunteerAvailability}
-              onChangeText={setVolunteerAvailability}
-              placeholder="e.g., Weekdays 18:00-21:00"
-              placeholderTextColor="#999"
-              accessibilityLabel="Volunteer availability"
-            />
+            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <View style={styles.optionsList}>
+              {AVAILABILITY_OPTIONS.map((opt) => {
+                const selected = volunteerAvailability.includes(opt.key);
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.optionCard,
+                      selected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
+                    ]}
+                    onPress={() => toggleMultiOption(volunteerAvailability, setVolunteerAvailability, opt.key)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={opt.label}
+                  >
+                    <FontAwesome name={opt.icon} size={20} color={selected ? tintColor : '#999'} />
+                    <Text style={[styles.optionLabel, selected && { color: tintColor, fontWeight: '600' }]}>
+                      {opt.label}
+                    </Text>
+                    {selected && (
+                      <FontAwesome name="check-circle" size={20} color={tintColor} style={styles.checkIcon} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             <Text style={styles.prefGroupLabel}>Preferred stations</Text>
-            <TextInput
-              style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
-              value={volunteerStations}
-              onChangeText={setVolunteerStations}
-              placeholder="e.g., Antwerp-Central, Brussels-Central"
-              placeholderTextColor="#999"
-              accessibilityLabel="Preferred stations"
-            />
+            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <View style={styles.optionsList}>
+              {STATION_OPTIONS.map((opt) => {
+                const selected = volunteerStations.includes(opt.key);
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[
+                      styles.optionCard,
+                      selected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
+                    ]}
+                    onPress={() => toggleMultiOption(volunteerStations, setVolunteerStations, opt.key)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={opt.label}
+                  >
+                    <FontAwesome name={opt.icon} size={20} color={selected ? tintColor : '#999'} />
+                    <Text style={[styles.optionLabel, selected && { color: tintColor, fontWeight: '600' }]}>
+                      {opt.label}
+                    </Text>
+                    {selected && (
+                      <FontAwesome name="check-circle" size={20} color={tintColor} style={styles.checkIcon} />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
             <Text style={styles.prefGroupLabel}>Languages you speak</Text>
             <Text style={styles.prefGroupHint}>Select all that apply</Text>
@@ -682,31 +684,6 @@ export default function ProfileScreen() {
                     {selected && (
                       <FontAwesome name="check-circle" size={20} color={tintColor} style={styles.checkIcon} />
                     )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <Text style={styles.prefGroupLabel}>Preferred contact</Text>
-            <View style={styles.optionsList}>
-              {CONTACT_OPTIONS.map((opt) => {
-                const selected = volunteerContact === opt.key;
-                return (
-                  <TouchableOpacity
-                    key={opt.key}
-                    style={[
-                      styles.optionCard,
-                      selected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
-                    ]}
-                    onPress={() => setVolunteerContact(opt.key)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={opt.label}
-                  >
-                    <FontAwesome name={opt.icon} size={20} color={selected ? tintColor : '#999'} />
-                    <Text style={[styles.optionLabel, selected && { color: tintColor, fontWeight: '600' }]}>
-                      {opt.label}
-                    </Text>
                   </TouchableOpacity>
                 );
               })}
