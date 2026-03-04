@@ -5,21 +5,23 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useRouter } from 'expo-router';
 import { useOnboarding } from '@/context/OnboardingContext';
-
-const OPTIONS = [
-  { key: 'white_cane', label: 'White cane', icon: 'minus' as const },
-  { key: 'guide_dog', label: 'Guide dog', icon: 'paw' as const },
-  { key: 'wheelchair', label: 'Wheelchair', icon: 'wheelchair' as const },
-  { key: 'skip', label: 'Skip', icon: 'forward' as const },
-];
+import { useTranslation } from 'react-i18next';
 
 export default function MobilityScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const router = useRouter();
   const { data, setMobilityAids } = useOnboarding();
 
   const selected = data.mobilityAids;
+
+  const OPTIONS = [
+    { key: 'white_cane', label: t('onboarding_mobility.options.white_cane'), icon: 'minus' as const },
+    { key: 'guide_dog', label: t('onboarding_mobility.options.guide_dog'), icon: 'paw' as const },
+    { key: 'wheelchair', label: t('onboarding_mobility.options.wheelchair'), icon: 'wheelchair' as const },
+    { key: 'skip', label: t('onboarding_mobility.options.skip'), icon: 'forward' as const },
+  ];
 
   const toggleOption = (key: string) => {
     if (selected.includes(key)) {
@@ -36,12 +38,12 @@ export default function MobilityScreen() {
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '50%', backgroundColor: tintColor }]} />
         </View>
-        <Text style={styles.progressText}>Step 2 of 4</Text>
+        <Text style={styles.progressText}>{t('onboarding_mobility.progress')}</Text>
       </View>
 
       {/* Question */}
-      <Text style={styles.question}>Do you use any mobility aids?</Text>
-      <Text style={styles.hint}>Select all that apply</Text>
+      <Text style={styles.question}>{t('onboarding_mobility.question')}</Text>
+      <Text style={styles.hint}>{t('onboarding_mobility.hint')}</Text>
 
       {/* Options */}
       <View style={styles.options}>
@@ -90,9 +92,9 @@ export default function MobilityScreen() {
         style={[styles.button, { backgroundColor: tintColor }]}
         onPress={() => router.push('/(onboarding)/assistance')}
         accessibilityRole="button"
-        accessibilityLabel="Go to next step"
+        accessibilityLabel={t('onboarding_mobility.nextButton')}
       >
-        <Text style={styles.buttonText}>Next</Text>
+        <Text style={styles.buttonText}>{t('onboarding_mobility.nextButton')}</Text>
         <FontAwesome name="arrow-right" size={18} color="#fff" />
       </TouchableOpacity>
     </View>

@@ -5,22 +5,24 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useRouter } from 'expo-router';
 import { useOnboarding } from '@/context/OnboardingContext';
-
-const OPTIONS = [
-  { key: 'finding_platform', label: 'Finding the platform', icon: 'map-signs' as const },
-  { key: 'boarding_train', label: 'Boarding the train', icon: 'train' as const },
-  { key: 'finding_seat', label: 'Finding a seat', icon: 'ticket' as const },
-  { key: 'guidance_station', label: 'Guidance inside station', icon: 'building' as const },
-  { key: 'announcements', label: 'Assistance with announcements', icon: 'bullhorn' as const },
-];
+import { useTranslation } from 'react-i18next';
 
 export default function AssistanceScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const router = useRouter();
   const { data, setAssistanceNeeds } = useOnboarding();
 
   const selected = data.assistanceNeeds;
+
+  const OPTIONS = [
+    { key: 'finding_platform', label: t('onboarding_assistance.options.finding_platform'), icon: 'map-signs' as const },
+    { key: 'boarding_train', label: t('onboarding_assistance.options.boarding_train'), icon: 'train' as const },
+    { key: 'finding_seat', label: t('onboarding_assistance.options.finding_seat'), icon: 'ticket' as const },
+    { key: 'guidance_station', label: t('onboarding_assistance.options.guidance_station'), icon: 'building' as const },
+    { key: 'announcements', label: t('onboarding_assistance.options.announcements'), icon: 'bullhorn' as const },
+  ];
 
   const toggleOption = (key: string) => {
     if (selected.includes(key)) {
@@ -37,12 +39,12 @@ export default function AssistanceScreen() {
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '75%', backgroundColor: tintColor }]} />
         </View>
-        <Text style={styles.progressText}>Step 3 of 4</Text>
+        <Text style={styles.progressText}>{t('onboarding_assistance.progress')}</Text>
       </View>
 
       {/* Question */}
-      <Text style={styles.question}>What assistance do you need during travel?</Text>
-      <Text style={styles.hint}>Select all that apply</Text>
+      <Text style={styles.question}>{t('onboarding_assistance.question')}</Text>
+      <Text style={styles.hint}>{t('onboarding_assistance.hint')}</Text>
 
       {/* Options */}
       <View style={styles.options}>
@@ -91,9 +93,9 @@ export default function AssistanceScreen() {
         style={[styles.button, { backgroundColor: tintColor }]}
         onPress={() => router.push('/(onboarding)/language')}
         accessibilityRole="button"
-        accessibilityLabel="Go to next step"
+        accessibilityLabel={t('onboarding_assistance.nextButton')}
       >
-        <Text style={styles.buttonText}>Next</Text>
+        <Text style={styles.buttonText}>{t('onboarding_assistance.nextButton')}</Text>
         <FontAwesome name="arrow-right" size={18} color="#fff" />
       </TouchableOpacity>
     </View>

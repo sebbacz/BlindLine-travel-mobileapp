@@ -16,7 +16,7 @@ import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
 import { createTripRequest } from '@/services/tripService';
 import { router } from 'expo-router';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { useTranslation } from 'react-i18next';
 
 // Belgian train stations
 const STATIONS = [
@@ -38,6 +38,7 @@ const STATIONS = [
 ];
 
 export default function RequestTripScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
@@ -46,47 +47,12 @@ export default function RequestTripScreen() {
   const [departureStation, setDepartureStation] = useState('');
   const [arrivalStation, setArrivalStation] = useState('');
   const [departureDate, setDepartureDate] = useState(new Date());
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [showTimePicker, setShowTimePicker] = useState(false);
   const [showDepartureDropdown, setShowDepartureDropdown] = useState(false);
   const [showArrivalDropdown, setShowArrivalDropdown] = useState(false);
   const [showDateDropdown, setShowDateDropdown] = useState(false);
   const [showTimeDropdown, setShowTimeDropdown] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const handleDateChange = (event: any, selectedDate?: Date) => {
-    if (Platform.OS === 'android') {
-      setShowDatePicker(false);
-    }
-    if (event?.type === 'dismissed') {
-      setShowDatePicker(false);
-      return;
-    }
-    if (selectedDate) {
-      const newDate = new Date(departureDate);
-      newDate.setFullYear(selectedDate.getFullYear());
-      newDate.setMonth(selectedDate.getMonth());
-      newDate.setDate(selectedDate.getDate());
-      setDepartureDate(newDate);
-    }
-  };
-
-  const handleTimeChange = (event: any, selectedTime?: Date) => {
-    if (Platform.OS === 'android') {
-      setShowTimePicker(false);
-    }
-    if (event?.type === 'dismissed') {
-      setShowTimePicker(false);
-      return;
-    }
-    if (selectedTime) {
-      const newDate = new Date(departureDate);
-      newDate.setHours(selectedTime.getHours());
-      newDate.setMinutes(selectedTime.getMinutes());
-      setDepartureDate(newDate);
-    }
-  };
 
   const filterStations = (query: string) => {
     if (!query) return STATIONS;
@@ -100,19 +66,19 @@ export default function RequestTripScreen() {
 
     // Validation
     if (!departureStation) {
-      setError('Please select a departure station');
+      setError(t('request_trip.validation.error_dep'));
       return;
     }
     if (!arrivalStation) {
-      setError('Please select an arrival station');
+      setError(t('request_trip.validation.error_arr'));
       return;
     }
     if (departureStation === arrivalStation) {
-      setError('Departure and arrival stations cannot be the same');
+      setError(t('request_trip.validation.error_same'));
       return;
     }
     if (departureDate <= new Date()) {
-      setError('Please select a future date and time');
+      setError(t('request_trip.validation.error_future'));
       return;
     }
 
@@ -128,8 +94,8 @@ export default function RequestTripScreen() {
       });
 
       Alert.alert(
-        'Trip Requested!',
-        'Your trip request has been submitted. We will notify you when a volunteer is matched.',
+        t('request_trip.alerts.success_title'),
+        t('request_trip.alerts.success_msg'),
         [
           {
             text: 'OK',
@@ -138,7 +104,7 @@ export default function RequestTripScreen() {
         ]
       );
     } catch (err: any) {
-      const message = err.message || 'Failed to create trip request. Please try again.';
+      const message = err.message || t('request_trip.alerts.error_msg');
       setError(`Error: ${message}`);
     } finally {
       setIsLoading(false);
@@ -146,7 +112,7 @@ export default function RequestTripScreen() {
   };
 
   const formatDate = (date: Date) => {
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(undefined, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -155,7 +121,7 @@ export default function RequestTripScreen() {
   };
 
   const formatTime = (date: Date) => {
-    return date.toLocaleTimeString('en-US', {
+    return date.toLocaleTimeString(undefined, {
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -215,9 +181,9 @@ export default function RequestTripScreen() {
             <View style={[styles.iconContainer, { backgroundColor: `${tintColor}15` }]}>
               <FontAwesome name="train" size={32} color={tintColor} />
             </View>
-            <Text style={styles.title}>Request a Trip</Text>
+            <Text style={styles.title}>{t('request_trip.header')}</Text>
             <Text style={styles.subtitle}>
-              Tell us where you want to go and we'll find a volunteer to accompany you
+              {t('request_trip.subtitle')}
             </Text>
           </View>
 
@@ -225,7 +191,7 @@ export default function RequestTripScreen() {
           <View style={styles.formSection}>
             {/* Departure Station */}
             <View style={[styles.inputContainer, showDepartureDropdown && styles.inputContainerRaised]}>
-              <Text style={styles.inputLabel}>Departure Station</Text>
+              <Text style={styles.inputLabel}>{t('request_trip.labels.departure')}</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
@@ -235,7 +201,7 @@ export default function RequestTripScreen() {
               >
                 <FontAwesome name="circle-o" size={16} color={tintColor} style={styles.inputIcon} />
                 <Text style={[styles.inputText, !departureStation && styles.placeholder]}>
-                  {departureStation || 'Select departure station'}
+                  {departureStation || t('request_trip.placeholders.departure')}
                 </Text>
                 <FontAwesome name="chevron-down" size={14} color="#999" />
               </TouchableOpacity>
@@ -261,7 +227,7 @@ export default function RequestTripScreen() {
 
             {/* Arrival Station */}
             <View style={[styles.inputContainer, showArrivalDropdown && styles.inputContainerRaisedSecondary]}>
-              <Text style={styles.inputLabel}>Arrival Station</Text>
+              <Text style={styles.inputLabel}>{t('request_trip.labels.arrival')}</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
@@ -271,7 +237,7 @@ export default function RequestTripScreen() {
               >
                 <FontAwesome name="map-marker" size={18} color={tintColor} style={styles.inputIcon} />
                 <Text style={[styles.inputText, !arrivalStation && styles.placeholder]}>
-                  {arrivalStation || 'Select arrival station'}
+                  {arrivalStation || t('request_trip.placeholders.arrival')}
                 </Text>
                 <FontAwesome name="chevron-down" size={14} color="#999" />
               </TouchableOpacity>
@@ -297,7 +263,7 @@ export default function RequestTripScreen() {
 
             {/* Date Selection */}
             <View style={[styles.inputContainer, showDateDropdown && styles.inputContainerRaised]}>
-              <Text style={styles.inputLabel}>Departure Date</Text>
+              <Text style={styles.inputLabel}>{t('request_trip.labels.date')}</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
@@ -337,7 +303,7 @@ export default function RequestTripScreen() {
 
             {/* Time Selection */}
             <View style={[styles.inputContainer, showTimeDropdown && styles.inputContainerRaisedSecondary]}>
-              <Text style={styles.inputLabel}>Departure Time</Text>
+              <Text style={styles.inputLabel}>{t('request_trip.labels.time')}</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
@@ -387,14 +353,14 @@ export default function RequestTripScreen() {
               style={[styles.submitButton, { backgroundColor: tintColor }]}
               onPress={handleSubmit}
               disabled={isLoading}
-              accessibilityLabel="Submit trip request"
+              accessibilityLabel={t('request_trip.button')}
             >
               {isLoading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
                 <>
                   <FontAwesome name="paper-plane" size={18} color="#fff" />
-                  <Text style={styles.submitButtonText}>Request Trip</Text>
+                  <Text style={styles.submitButtonText}>{t('request_trip.button')}</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -402,13 +368,13 @@ export default function RequestTripScreen() {
 
           {/* Info Section */}
           <View style={styles.infoSection}>
-            <Text style={styles.infoTitle}>What happens next?</Text>
+            <Text style={styles.infoTitle}>{t('request_trip.next_steps.title')}</Text>
             <View style={styles.infoItem}>
               <View style={[styles.infoNumber, { backgroundColor: tintColor }]}>
                 <Text style={styles.infoNumberText}>1</Text>
               </View>
               <Text style={styles.infoText}>
-                Your request will be visible to all available volunteers
+                {t('request_trip.next_steps.step1')}
               </Text>
             </View>
             <View style={styles.infoItem}>
@@ -416,7 +382,7 @@ export default function RequestTripScreen() {
                 <Text style={styles.infoNumberText}>2</Text>
               </View>
               <Text style={styles.infoText}>
-                A volunteer traveling a similar route will offer to help
+                {t('request_trip.next_steps.step2')}
               </Text>
             </View>
             <View style={styles.infoItem}>
@@ -424,7 +390,7 @@ export default function RequestTripScreen() {
                 <Text style={styles.infoNumberText}>3</Text>
               </View>
               <Text style={styles.infoText}>
-                You'll be notified and can view your match in "My Trips"
+                {t('request_trip.next_steps.step3')}
               </Text>
             </View>
           </View>

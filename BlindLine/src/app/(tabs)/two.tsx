@@ -13,6 +13,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import {
   getTravelerTrips,
   cancelTripRequest,
@@ -20,6 +21,7 @@ import {
 } from '@/services/tripService';
 
 export default function MyTripsScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const { user } = useAuth();
@@ -53,21 +55,21 @@ export default function MyTripsScreen() {
 
   const handleCancelTrip = (trip: TripWithMatch) => {
     Alert.alert(
-      'Cancel Trip',
-      'Are you sure you want to cancel this trip request?',
+      t('traveler_trips.alerts.cancel_title'),
+      t('traveler_trips.alerts.cancel_msg'),
       [
-        { text: 'No', style: 'cancel' },
+        { text: t('volunteer_home.offer_help.cancel'), style: 'cancel' },
         {
-          text: 'Yes, Cancel',
+          text: t('traveler_trips.actions.cancel_trip'),
           style: 'destructive',
           onPress: async () => {
             setCancelingId(trip.id);
             try {
               await cancelTripRequest(trip.id);
               loadTrips();
-              Alert.alert('Cancelled', 'Your trip has been cancelled.');
+              Alert.alert(t('traveler_trips.alerts.cancel_success_title'), t('traveler_trips.alerts.cancel_success_msg'));
             } catch (error) {
-              const message = error instanceof Error ? error.message : 'Failed to cancel';
+              const message = error instanceof Error ? error.message : t('traveler_trips.alerts.error_cancel');
               Alert.alert('Error', message);
             } finally {
               setCancelingId(null);
@@ -90,8 +92,8 @@ export default function MyTripsScreen() {
       minute: '2-digit',
     };
     return {
-      date: date.toLocaleDateString('en-US', dateOptions),
-      time: date.toLocaleTimeString('en-US', timeOptions),
+      date: date.toLocaleDateString(undefined, dateOptions),
+      time: date.toLocaleTimeString(undefined, timeOptions),
     };
   };
 
@@ -134,7 +136,7 @@ export default function MyTripsScreen() {
         key={trip.id}
         style={styles.tripCard}
         accessibilityRole="button"
-        accessibilityLabel={`Trip from ${trip.departure_station} to ${trip.arrival_station} on ${date} at ${time}. Status: ${trip.status}. ${trip.match?.volunteer_email ? `Volunteer: ${trip.match.volunteer_email}` : 'Waiting for volunteer'}`}
+        accessibilityLabel={`${trip.departure_station} to ${trip.arrival_station}. ${date} ${time}. ${trip.status}`}
       >
         <View style={styles.tripHeader}>
           <View style={styles.tripRoute}>
@@ -166,7 +168,7 @@ export default function MyTripsScreen() {
             <View style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}>
               <FontAwesome name={getStatusIcon(trip.status)} size={12} color={statusColor} />
               <Text style={[styles.statusText, { color: statusColor }]}>
-                {trip.status.charAt(0) + trip.status.slice(1).toLowerCase()}
+                {t(`traveler_trips.status.${trip.status.toLowerCase()}`, { defaultValue: trip.status })}
               </Text>
             </View>
           </View>
@@ -179,7 +181,7 @@ export default function MyTripsScreen() {
             </View>
             <View style={styles.volunteerDetails}>
               <Text style={styles.volunteerText}>
-                {isUpcoming ? 'Traveling with' : 'Traveled with'}:
+                {isUpcoming ? t('traveler_trips.labels.traveling_with') : t('traveler_trips.labels.traveled_with')}:
               </Text>
               <Text style={styles.volunteerName}>{trip.match.volunteer_email}</Text>
               {trip.match.volunteer_phone && (
@@ -192,7 +194,7 @@ export default function MyTripsScreen() {
         ) : trip.status === 'PENDING' ? (
           <View style={styles.waitingVolunteer}>
             <FontAwesome name="hourglass-half" size={14} color="#FF9800" />
-            <Text style={styles.waitingText}>Waiting for a volunteer match...</Text>
+            <Text style={styles.waitingText}>{t('traveler_trips.status.waiting')}</Text>
           </View>
         ) : null}
 
@@ -208,7 +210,7 @@ export default function MyTripsScreen() {
             ) : (
               <>
                 <FontAwesome name="times" size={14} color="#E53935" />
-                <Text style={styles.cancelButtonText}>Cancel Trip</Text>
+                <Text style={styles.cancelButtonText}>{t('traveler_trips.actions.cancel_trip')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -227,7 +229,7 @@ export default function MyTripsScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={tintColor} />
-        <Text style={styles.loadingText}>Loading your trips...</Text>
+        <Text style={styles.loadingText}>{t('traveler_trips.loading')}</Text>
       </View>
     );
   }
@@ -251,35 +253,35 @@ export default function MyTripsScreen() {
           style={[styles.newTripButton, { backgroundColor: tintColor }]}
           onPress={() => router.push('/request-trip')}
           accessibilityRole="button"
-          accessibilityLabel="Plan a new trip"
+          accessibilityLabel={t('traveler_trips.plan_new_trip')}
         >
           <FontAwesome name="plus" size={18} color="#fff" />
-          <Text style={styles.newTripButtonText}>Plan New Trip</Text>
+          <Text style={styles.newTripButtonText}>{t('traveler_trips.plan_new_trip')}</Text>
         </TouchableOpacity>
 
         {/* Upcoming Trips */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Upcoming Trips</Text>
+          <Text style={styles.sectionTitle}>{t('traveler_trips.sections.upcoming')}</Text>
           {upcomingTrips.length > 0 ? (
             upcomingTrips.map(trip => renderTripCard(trip, true))
           ) : (
             <View style={styles.emptyState}>
               <FontAwesome name="calendar-o" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>No upcoming trips</Text>
-              <Text style={styles.emptySubtext}>Tap "Plan New Trip" to get started</Text>
+              <Text style={styles.emptyText}>{t('traveler_trips.empty.no_upcoming')}</Text>
+              <Text style={styles.emptySubtext}>{t('traveler_trips.empty.no_upcoming_hint')}</Text>
             </View>
           )}
         </View>
 
         {/* Past Trips */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Past Trips</Text>
+          <Text style={styles.sectionTitle}>{t('traveler_trips.sections.past')}</Text>
           {pastTrips.length > 0 ? (
             pastTrips.map(trip => renderTripCard(trip, false))
           ) : (
             <View style={styles.emptyState}>
               <FontAwesome name="history" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>No past trips</Text>
+              <Text style={styles.emptyText}>{t('traveler_trips.empty.no_past')}</Text>
             </View>
           )}
         </View>

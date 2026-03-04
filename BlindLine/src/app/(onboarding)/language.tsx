@@ -5,21 +5,23 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useOnboarding } from '@/context/OnboardingContext';
-
-const OPTIONS = [
-  { key: 'dutch', label: 'Dutch', icon: 'comment' as const },
-  { key: 'english', label: 'English', icon: 'comment' as const },
-  { key: 'french', label: 'French', icon: 'comment' as const },
-  { key: 'skip', label: 'Skip', icon: 'forward' as const },
-];
+import { useTranslation } from 'react-i18next';
 
 export default function LanguageScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const { data, setLanguage, submitOnboarding, isSubmitting } = useOnboarding();
   const [error, setError] = useState<string | null>(null);
 
   const selected = data.language;
+
+  const OPTIONS = [
+    { key: 'dutch', label: t('onboarding_language.options.dutch'), icon: 'comment' as const },
+    { key: 'english', label: t('onboarding_language.options.english'), icon: 'comment' as const },
+    { key: 'french', label: t('onboarding_language.options.french'), icon: 'comment' as const },
+    { key: 'skip', label: t('onboarding_language.options.skip'), icon: 'forward' as const },
+  ];
 
   const handleComplete = async () => {
     if (!selected) return;
@@ -28,7 +30,7 @@ export default function LanguageScreen() {
       await submitOnboarding();
       // Navigation is handled automatically by the root layout's auth redirect
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to save profile';
+      const message = err instanceof Error ? err.message : t('onboarding_language.error');
       setError(message);
     }
   };
@@ -40,11 +42,11 @@ export default function LanguageScreen() {
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '100%', backgroundColor: tintColor }]} />
         </View>
-        <Text style={styles.progressText}>Step 4 of 4</Text>
+        <Text style={styles.progressText}>{t('onboarding_language.progress')}</Text>
       </View>
 
       {/* Question */}
-      <Text style={styles.question}>What is your preferred language?</Text>
+      <Text style={styles.question}>{t('onboarding_language.question')}</Text>
 
       {/* Options */}
       <View style={styles.options}>
@@ -92,13 +94,13 @@ export default function LanguageScreen() {
         onPress={handleComplete}
         disabled={!selected || isSubmitting}
         accessibilityRole="button"
-        accessibilityLabel="Complete profile setup"
+        accessibilityLabel={t('onboarding_language.completeButton')}
       >
         {isSubmitting ? (
-          <Text style={styles.buttonText}>Saving...</Text>
+          <Text style={styles.buttonText}>{t('onboarding_language.savingButton')}</Text>
         ) : (
           <>
-            <Text style={styles.buttonText}>Complete</Text>
+            <Text style={styles.buttonText}>{t('onboarding_language.completeButton')}</Text>
             <FontAwesome name="check" size={18} color="#fff" />
           </>
         )}

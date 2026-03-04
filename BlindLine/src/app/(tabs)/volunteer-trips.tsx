@@ -12,7 +12,8 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
- import { useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import {
   getVolunteerMatches,
   cancelVolunteerOffer,
@@ -22,44 +23,8 @@ import {
   TripWithMatch,
 } from '@/services/tripService';
 
-const MOBILITY_LABELS: Record<string, string> = {
-  white_cane: 'White cane',
-  guide_dog: 'Guide dog',
-  wheelchair: 'Wheelchair',
-};
-
-const ASSISTANCE_LABELS: Record<string, string> = {
-  finding_platform: 'Finding platform',
-  boarding_train: 'Boarding train',
-  finding_seat: 'Finding seat',
-  guidance_station: 'Station guidance',
-  announcements: 'Announcements',
-};
-
-function formatMobilityAids(aids: string[] | null | undefined): string | null {
-  if (!aids || aids.length === 0) return null;
-  return aids.map(a => MOBILITY_LABELS[a] || a).join(', ');
-}
-
-function formatPreferences(prefs: Record<string, unknown> | null | undefined): string | null {
-  if (!prefs) return null;
-  const parts: string[] = [];
-  if (prefs.visual_impairment && typeof prefs.visual_impairment === 'string') {
-    parts.push(prefs.visual_impairment.replace(/_/g, ' '));
-  }
-  if (Array.isArray(prefs.assistance_needs) && prefs.assistance_needs.length > 0) {
-    const needs = (prefs.assistance_needs as string[])
-      .map(n => ASSISTANCE_LABELS[n] || n)
-      .join(', ');
-    parts.push(`Needs: ${needs}`);
-  }
-  if (prefs.language && typeof prefs.language === 'string') {
-    parts.push(prefs.language.charAt(0).toUpperCase() + prefs.language.slice(1));
-  }
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
 export default function VolunteerTripsScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const volunteerColor = '#4CAF50';
@@ -98,16 +63,40 @@ export default function VolunteerTripsScreen() {
     loadMyTrips();
   }, [loadMyTrips]);
 
+  const formatMobilityAids = (aids: string[] | null | undefined): string | null => {
+    if (!aids || aids.length === 0) return null;
+    return aids.map(a => t(`volunteer_trips.mobility_labels.${a}`, { defaultValue: a })).join(', ');
+  };
+
+  const formatPreferences = (prefs: Record<string, unknown> | null | undefined): string | null => {
+    if (!prefs) return null;
+    const parts: string[] = [];
+    if (prefs.visual_impairment && typeof prefs.visual_impairment === 'string') {
+      parts.push(t(`onboarding_vision.options.${prefs.visual_impairment}`, { defaultValue: prefs.visual_impairment.replace(/_/g, ' ') }));
+    }
+    if (Array.isArray(prefs.assistance_needs) && prefs.assistance_needs.length > 0) {
+      const needs = (prefs.assistance_needs as string[])
+        .map(n => t(`volunteer_trips.assistance_labels.${n}`, { defaultValue: n }))
+        .join(', ');
+      parts.push(`${t('volunteer_trips.labels.needs_prefix')}${needs}`);
+    }
+    if (prefs.language && typeof prefs.language === 'string') {
+      const lang = t(`onboarding_language.options.${prefs.language}`, { defaultValue: prefs.language });
+      parts.push(lang.charAt(0).toUpperCase() + lang.slice(1));
+    }
+    return parts.length > 0 ? parts.join(' · ') : null;
+  };
+
   const handleAcceptMatch = (trip: TripWithMatch) => {
     if (!trip.match) return;
 
     Alert.alert(
-      'Accept Trip',
-      `Accept to help with the trip from ${trip.departure_station} to ${trip.arrival_station}?`,
+      t('volunteer_trips.alerts.accept_title'),
+      t('volunteer_trips.alerts.accept_msg', { departure: trip.departure_station, arrival: trip.arrival_station }),
       [
-        { text: 'Not Now', style: 'cancel' },
+        { text: t('volunteer_home.offer_help.cancel'), style: 'cancel' },
         {
-          text: 'Accept',
+          text: t('volunteer_trips.actions.accept'),
           style: 'default',
           onPress: async () => {
             setProcessingId(trip.id);
@@ -115,8 +104,8 @@ export default function VolunteerTripsScreen() {
               await acceptMatch(trip.match!.id);
               loadMyTrips();
               Alert.alert(
-                'Accepted!',
-                'You have confirmed this trip. The traveler will be notified.',
+                t('volunteer_trips.alerts.accept_success_title'),
+                t('volunteer_trips.alerts.accept_success_msg'),
                 [{ text: 'OK' }]
               );
             } catch (error) {
@@ -135,19 +124,22 @@ export default function VolunteerTripsScreen() {
     if (!trip.match) return;
 
     Alert.alert(
-      'Decline Trip',
-      'Are you sure? The system will try to find another volunteer for this traveler.',
+      t('volunteer_trips.alerts.decline_title'),
+      t('volunteer_trips.alerts.decline_msg'),
       [
-        { text: 'Keep It', style: 'cancel' },
+        { text: t('volunteer_home.offer_help.cancel'), style: 'cancel' },
         {
-          text: 'Decline',
+          text: t('volunteer_trips.actions.decline'),
           style: 'destructive',
           onPress: async () => {
             setProcessingId(trip.id);
             try {
               await declineMatch(trip.match!.id);
               setMyTrips((prev) => prev.filter((t) => t.id !== trip.id));
-              Alert.alert('Declined', 'The trip has been declined.');
+              Alert.alert(
+                t('volunteer_trips.alerts.decline_success_title'),
+                t('volunteer_trips.alerts.decline_success_msg')
+              );
             } catch (error) {
               const message = error instanceof Error ? error.message : 'Failed to decline';
               Alert.alert('Error', message);
@@ -164,19 +156,22 @@ export default function VolunteerTripsScreen() {
     if (!trip.match) return;
 
     Alert.alert(
-      'Cancel Assistance',
-      'Are you sure you want to cancel your offer to help with this trip?',
+      t('volunteer_trips.alerts.cancel_title'),
+      t('volunteer_trips.alerts.cancel_msg'),
       [
-        { text: 'No, Keep It', style: 'cancel' },
+        { text: t('volunteer_home.offer_help.cancel'), style: 'cancel' },
         {
-          text: 'Yes, Cancel',
+          text: t('volunteer_trips.actions.cancel'),
           style: 'destructive',
           onPress: async () => {
             setProcessingId(trip.id);
             try {
               await cancelVolunteerOffer(trip.match!.id);
               setMyTrips((prev) => prev.filter((t) => t.id !== trip.id));
-              Alert.alert('Cancelled', 'Your offer has been cancelled.');
+              Alert.alert(
+                t('volunteer_trips.alerts.cancel_success_title'),
+                t('volunteer_trips.alerts.cancel_success_msg')
+              );
             } catch (error) {
               const message = error instanceof Error ? error.message : 'Failed to cancel';
               Alert.alert('Error', message);
@@ -191,12 +186,12 @@ export default function VolunteerTripsScreen() {
 
   const handleCompleteTrip = (trip: TripWithMatch) => {
     Alert.alert(
-      'Complete Trip',
-      'Mark this trip as completed?',
+      t('volunteer_trips.alerts.complete_title'),
+      t('volunteer_trips.alerts.complete_msg'),
       [
-        { text: 'Not Yet', style: 'cancel' },
+        { text: t('volunteer_home.offer_help.cancel'), style: 'cancel' },
         {
-          text: 'Complete',
+          text: t('volunteer_trips.actions.complete'),
           style: 'default',
           onPress: async () => {
             setProcessingId(trip.id);
@@ -204,8 +199,8 @@ export default function VolunteerTripsScreen() {
               await completeTrip(trip.id);
               loadMyTrips(); // Refresh to update status
               Alert.alert(
-                'Trip Completed',
-                'Thank you for helping! Your assistance makes a real difference.',
+                t('volunteer_trips.alerts.complete_success_title'),
+                t('volunteer_trips.alerts.complete_success_msg'),
                 [{ text: 'OK' }]
               );
             } catch (error) {
@@ -232,15 +227,14 @@ export default function VolunteerTripsScreen() {
       minute: '2-digit',
     };
     return {
-      date: date.toLocaleDateString('en-US', dateOptions),
-      time: date.toLocaleTimeString('en-US', timeOptions),
+      date: date.toLocaleDateString(undefined, dateOptions),
+      time: date.toLocaleTimeString(undefined, timeOptions),
     };
   };
 
   const pendingColor = '#FF9800';
 
   const getStatusColor = (status: string, matchStatus?: string) => {
-    // Pending request = match ACTIVE but trip still PENDING (awaiting volunteer response)
     if (status === 'PENDING' && matchStatus === 'ACTIVE') return pendingColor;
     switch (status) {
       case 'MATCHED':
@@ -269,20 +263,17 @@ export default function VolunteerTripsScreen() {
   };
 
   const getStatusLabel = (status: string, matchStatus?: string): string => {
-    if (status === 'PENDING' && matchStatus === 'ACTIVE') return 'Awaiting Your Response';
-    return (status ?? 'UNKNOWN').charAt(0) + (status ?? 'UNKNOWN').slice(1).toLowerCase();
+    if (status === 'PENDING' && matchStatus === 'ACTIVE') return t('volunteer_trips.status.pending');
+    const key = status?.toLowerCase() || 'unknown';
+    return t(`volunteer_trips.status.${key}`, { defaultValue: status });
   };
 
-  // Separate trips by status
-  // Pending requests: auto-matched by system, awaiting volunteer accept/decline
   const pendingRequests = myTrips.filter(
     (t) => t.status === 'PENDING' && t.match?.status === 'ACTIVE'
   );
-  // Active: volunteer accepted, trip confirmed
   const activeTrips = myTrips.filter(
     (t) => t.status === 'MATCHED' && t.match?.status === 'ACTIVE'
   );
-  // Past: everything that isn't pending or active
   const pastTrips = myTrips.filter(
     (t) => !pendingRequests.includes(t) && !activeTrips.includes(t)
   );
@@ -303,7 +294,6 @@ export default function VolunteerTripsScreen() {
           isPending && { borderColor: pendingColor, borderWidth: 1.5 },
         ]}
       >
-        {/* Status Badge */}
         <View style={[styles.statusBadge, { backgroundColor: `${statusColor}15` }]}>
           <FontAwesome name={getStatusIcon(trip.status, matchStatus)} size={14} color={statusColor} />
           <Text style={[styles.statusText, { color: statusColor }]}>
@@ -311,12 +301,11 @@ export default function VolunteerTripsScreen() {
           </Text>
         </View>
 
-        {/* Route Info */}
         <View style={styles.tripRoute}>
           <View style={styles.stationContainer}>
             <View style={[styles.stationDot, { backgroundColor: tintColor }]} />
             <View style={styles.stationInfo}>
-              <Text style={styles.stationLabel}>From</Text>
+              <Text style={styles.stationLabel}>{t('volunteer_trips.labels.from')}</Text>
               <Text style={styles.stationText}>{trip.departure_station}</Text>
             </View>
           </View>
@@ -330,13 +319,12 @@ export default function VolunteerTripsScreen() {
           <View style={styles.stationContainer}>
             <View style={[styles.stationDot, { backgroundColor: volunteerColor }]} />
             <View style={styles.stationInfo}>
-              <Text style={styles.stationLabel}>To</Text>
+              <Text style={styles.stationLabel}>{t('volunteer_trips.labels.to')}</Text>
               <Text style={styles.stationText}>{trip.arrival_station}</Text>
             </View>
           </View>
         </View>
 
-        {/* Date/Time */}
         <View style={styles.tripDateTime}>
           <View style={styles.dateTimeItem}>
             <FontAwesome name="calendar" size={14} color="#666" />
@@ -348,14 +336,13 @@ export default function VolunteerTripsScreen() {
           </View>
         </View>
 
-        {/* Traveler Info */}
         <View style={styles.travelerInfo}>
           <View style={[styles.travelerAvatar, { backgroundColor: tintColor }]}>
             <FontAwesome name="user" size={16} color="#fff" />
           </View>
           <View style={styles.travelerDetails}>
             <Text style={styles.travelerLabel}>
-              {isPending ? 'Traveler needs your help' : isActive ? 'You are helping' : 'You helped'}
+              {isPending ? t('volunteer_trips.labels.needs_help') : isActive ? t('volunteer_trips.labels.helping') : t('volunteer_trips.labels.helped')}
             </Text>
             <Text style={styles.travelerContact}>{trip.traveler_email || 'Traveler'}</Text>
             {trip.traveler_phone && (
@@ -376,7 +363,6 @@ export default function VolunteerTripsScreen() {
           </View>
         </View>
 
-        {/* Accept / Decline for pending requests */}
         {isPending && (
           <View style={styles.actionButtons}>
             <TouchableOpacity
@@ -389,7 +375,7 @@ export default function VolunteerTripsScreen() {
               ) : (
                 <>
                   <FontAwesome name="check" size={16} color="#fff" />
-                  <Text style={styles.actionButtonText}>Accept</Text>
+                  <Text style={styles.actionButtonText}>{t('volunteer_trips.actions.accept')}</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -400,12 +386,11 @@ export default function VolunteerTripsScreen() {
               disabled={isProcessing}
             >
               <FontAwesome name="times" size={16} color="#E53935" />
-              <Text style={[styles.actionButtonText, { color: '#E53935' }]}>Decline</Text>
+              <Text style={[styles.actionButtonText, { color: '#E53935' }]}>{t('volunteer_trips.actions.decline')}</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {/* Complete / Cancel for active trips */}
         {isActive && (
           <View style={styles.actionButtons}>
             <TouchableOpacity
@@ -418,7 +403,7 @@ export default function VolunteerTripsScreen() {
               ) : (
                 <>
                   <FontAwesome name="check" size={16} color="#fff" />
-                  <Text style={styles.actionButtonText}>Complete Trip</Text>
+                  <Text style={styles.actionButtonText}>{t('volunteer_trips.actions.complete')}</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -429,7 +414,7 @@ export default function VolunteerTripsScreen() {
               disabled={isProcessing}
             >
               <FontAwesome name="times" size={16} color="#E53935" />
-              <Text style={[styles.actionButtonText, { color: '#E53935' }]}>Cancel</Text>
+              <Text style={[styles.actionButtonText, { color: '#E53935' }]}>{t('volunteer_trips.actions.cancel')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -441,7 +426,7 @@ export default function VolunteerTripsScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={volunteerColor} />
-        <Text style={styles.loadingText}>Loading your trips...</Text>
+        <Text style={styles.loadingText}>{t('volunteer_trips.loading')}</Text>
       </View>
     );
   }
@@ -459,7 +444,6 @@ export default function VolunteerTripsScreen() {
       }
     >
       <View style={styles.container}>
-        {/* Pending Requests — awaiting volunteer accept/decline */}
         {pendingRequests.length > 0 && (
           <View style={styles.section}>
             <View style={styles.pendingHeader}>
@@ -469,21 +453,20 @@ export default function VolunteerTripsScreen() {
                 </Text>
               </View>
               <Text style={styles.sectionTitle}>
-                <FontAwesome name="bell" size={16} color={pendingColor} /> Pending Requests
+                <FontAwesome name="bell" size={16} color={pendingColor} /> {t('volunteer_trips.sections.pending')}
               </Text>
             </View>
             <Text style={styles.pendingHint}>
-              You have been matched with these trips. Accept or decline.
+              {t('volunteer_trips.alerts.accept_success_msg').split('.')[0]}
             </Text>
 
             {pendingRequests.map((trip) => renderTripCard(trip, 'pending'))}
           </View>
         )}
 
-        {/* Active Trips — accepted, confirmed */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            <FontAwesome name="star" size={16} color={volunteerColor} /> Active Commitments
+            <FontAwesome name="star" size={16} color={volunteerColor} /> {t('volunteer_trips.sections.active')}
           </Text>
 
           {activeTrips.length > 0 ? (
@@ -491,20 +474,19 @@ export default function VolunteerTripsScreen() {
           ) : (
             <View style={styles.emptyState}>
               <FontAwesome name="calendar-check-o" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>No active trips</Text>
+              <Text style={styles.emptyText}>{t('volunteer_trips.empty.no_active')}</Text>
               <Text style={styles.emptySubtext}>
                 {pendingRequests.length > 0
-                  ? 'Accept a pending request above to get started'
-                  : 'Browse available trips to offer your help'}
+                  ? t('volunteer_trips.empty.no_active_hint_pending')
+                  : t('volunteer_trips.empty.no_active_hint_none')}
               </Text>
             </View>
           )}
         </View>
 
-        {/* Past Trips */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            <FontAwesome name="history" size={16} color="#666" /> Past Trips
+            <FontAwesome name="history" size={16} color="#666" /> {t('volunteer_trips.sections.past')}
           </Text>
 
           {pastTrips.length > 0 ? (
@@ -512,25 +494,24 @@ export default function VolunteerTripsScreen() {
           ) : (
             <View style={styles.emptyState}>
               <FontAwesome name="history" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>No past trips yet</Text>
+              <Text style={styles.emptyText}>{t('volunteer_trips.empty.no_past')}</Text>
             </View>
           )}
         </View>
 
-        {/* Stats Section */}
         {pastTrips.filter((t) => t.status === 'COMPLETED').length > 0 && (
           <View style={styles.statsSection}>
-            <Text style={styles.statsTitle}>Your Impact</Text>
+            <Text style={styles.statsTitle}>{t('volunteer_trips.impact.title')}</Text>
             <View style={styles.statsGrid}>
               <View style={styles.statCard}>
                 <Text style={[styles.statNumber, { color: volunteerColor }]}>
                   {pastTrips.filter((t) => t.status === 'COMPLETED').length}
                 </Text>
-                <Text style={styles.statLabel}>Trips Completed</Text>
+                <Text style={styles.statLabel}>{t('volunteer_trips.impact.trips_completed')}</Text>
               </View>
               <View style={styles.statCard}>
                 <FontAwesome name="heart" size={28} color={volunteerColor} />
-                <Text style={styles.statLabel}>Thank You!</Text>
+                <Text style={styles.statLabel}>{t('volunteer_trips.impact.thank_you')}</Text>
               </View>
             </View>
           </View>

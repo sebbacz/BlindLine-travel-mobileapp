@@ -14,6 +14,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import {
   getAvailableTripRequests,
   offerHelpForTrip,
@@ -24,6 +25,7 @@ import {
 } from '@/services/tripService';
 
 export default function VolunteerHomeScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const volunteerColor = '#4CAF50';
@@ -97,13 +99,13 @@ export default function VolunteerHomeScreen() {
       }
 
       Alert.alert(
-        value ? 'You\'re Available!' : 'Status Updated',
+        value ? t('volunteer_home.availability.alert_available_title') : t('volunteer_home.availability.alert_unavailable_title'),
         value
-          ? 'You are now available to help travelers. Check for available trips!'
-          : 'You are no longer available. You won\'t see new trip requests.'
+          ? t('volunteer_home.availability.alert_available_msg')
+          : t('volunteer_home.availability.alert_unavailable_msg')
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to update availability';
+      const message = error instanceof Error ? error.message : t('volunteer_home.availability.error_update');
       Alert.alert('Error', message);
       setIsAvailable(!value);
     } finally {
@@ -115,12 +117,12 @@ export default function VolunteerHomeScreen() {
     if (!user) return;
 
     Alert.alert(
-      'Offer Help',
-      `Would you like to accompany the traveler from ${trip.departure_station} to ${trip.arrival_station}?`,
+      t('volunteer_home.offer_help.alert_title'),
+      t('volunteer_home.offer_help.alert_msg', { departure: trip.departure_station, arrival: trip.arrival_station }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('volunteer_home.offer_help.cancel'), style: 'cancel' },
         {
-          text: 'Yes, I\'ll Help',
+          text: t('volunteer_home.offer_help.confirm'),
           style: 'default',
           onPress: async () => {
             setOfferingTripId(trip.id);
@@ -129,12 +131,12 @@ export default function VolunteerHomeScreen() {
               // Remove from available list
               setAvailableTrips((prev) => prev.filter((t) => t.id !== trip.id));
               Alert.alert(
-                'Success!',
-                'You have been matched with the traveler. Check "My Trips" for details.',
+                t('volunteer_home.offer_help.success_title'),
+                t('volunteer_home.offer_help.success_msg'),
                 [{ text: 'OK' }]
               );
             } catch (error) {
-              const message = error instanceof Error ? error.message : 'Failed to offer help';
+              const message = error instanceof Error ? error.message : t('volunteer_home.offer_help.error_offer');
               Alert.alert('Error', message);
             } finally {
               setOfferingTripId(null);
@@ -157,8 +159,8 @@ export default function VolunteerHomeScreen() {
       minute: '2-digit',
     };
     return {
-      date: date.toLocaleDateString('en-US', dateOptions),
-      time: date.toLocaleTimeString('en-US', timeOptions),
+      date: date.toLocaleDateString(undefined, dateOptions),
+      time: date.toLocaleTimeString(undefined, timeOptions),
     };
   };
 
@@ -170,11 +172,11 @@ export default function VolunteerHomeScreen() {
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffDays > 0) {
-      return `in ${diffDays} day${diffDays > 1 ? 's' : ''}`;
+      return t('volunteer_home.trips_section.time_in_days', { count: diffDays });
     } else if (diffHours > 0) {
-      return `in ${diffHours} hour${diffHours > 1 ? 's' : ''}`;
+      return t('volunteer_home.trips_section.time_in_hours', { count: diffHours });
     } else {
-      return 'Soon';
+      return t('volunteer_home.trips_section.time_soon');
     }
   };
 
@@ -188,7 +190,7 @@ export default function VolunteerHomeScreen() {
         key={trip.id}
         style={styles.tripCard}
         accessibilityRole="button"
-        accessibilityLabel={`Trip request from ${trip.departure_station} to ${trip.arrival_station} on ${date} at ${time}. ${timeUntil}`}
+        accessibilityLabel={`${date} ${time}. ${timeUntil}`}
       >
         {/* Urgency Badge */}
         <View style={[styles.urgencyBadge, { backgroundColor: `${volunteerColor}15` }]}>
@@ -201,7 +203,7 @@ export default function VolunteerHomeScreen() {
           <View style={styles.stationContainer}>
             <View style={[styles.stationDot, { backgroundColor: tintColor }]} />
             <View style={styles.stationInfo}>
-              <Text style={styles.stationLabel}>From</Text>
+              <Text style={styles.stationLabel}>{t('volunteer_home.trips_section.from')}</Text>
               <Text style={styles.stationText}>{trip.departure_station}</Text>
             </View>
           </View>
@@ -215,7 +217,7 @@ export default function VolunteerHomeScreen() {
           <View style={styles.stationContainer}>
             <View style={[styles.stationDot, { backgroundColor: volunteerColor }]} />
             <View style={styles.stationInfo}>
-              <Text style={styles.stationLabel}>To</Text>
+              <Text style={styles.stationLabel}>{t('volunteer_home.trips_section.to')}</Text>
               <Text style={styles.stationText}>{trip.arrival_station}</Text>
             </View>
           </View>
@@ -239,7 +241,7 @@ export default function VolunteerHomeScreen() {
             <FontAwesome name="user" size={16} color="#fff" />
           </View>
           <View style={styles.travelerDetails}>
-            <Text style={styles.travelerLabel}>Traveler needs assistance</Text>
+            <Text style={styles.travelerLabel}>{t('volunteer_home.trips_section.traveler_needs')}</Text>
             <Text style={styles.travelerContact}>{trip.traveler_email}</Text>
           </View>
         </View>
@@ -250,14 +252,14 @@ export default function VolunteerHomeScreen() {
           onPress={() => handleOfferHelp(trip)}
           disabled={isOffering}
           accessibilityRole="button"
-          accessibilityLabel="Offer to help this traveler"
+          accessibilityLabel={t('volunteer_home.trips_section.offer_button')}
         >
           {isOffering ? (
             <ActivityIndicator color="#fff" size="small" />
           ) : (
             <>
               <FontAwesome name="heart" size={18} color="#fff" />
-              <Text style={styles.offerButtonText}>Offer to Help</Text>
+              <Text style={styles.offerButtonText}>{t('volunteer_home.trips_section.offer_button')}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -269,7 +271,7 @@ export default function VolunteerHomeScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={volunteerColor} />
-        <Text style={styles.loadingText}>Loading available trips...</Text>
+        <Text style={styles.loadingText}>{t('volunteer_home.loading_trips')}</Text>
       </View>
     );
   }
@@ -298,12 +300,12 @@ export default function VolunteerHomeScreen() {
               />
               <View style={styles.availabilityText}>
                 <Text style={styles.availabilityTitle}>
-                  {isAvailable ? 'You\'re Available!' : 'Set Available'}
+                  {isAvailable ? t('volunteer_home.availability.available') : t('volunteer_home.availability.set_available')}
                 </Text>
                 <Text style={styles.availabilitySubtitle}>
                   {isAvailable
-                    ? 'Showing available trips'
-                    : 'Turn on to see trip requests'}
+                    ? t('volunteer_home.availability.showing_trips')
+                    : t('volunteer_home.availability.turn_on')}
                 </Text>
               </View>
             </View>
@@ -322,9 +324,9 @@ export default function VolunteerHomeScreen() {
           <View style={[styles.headerIcon, { backgroundColor: `${volunteerColor}15` }]}>
             <FontAwesome name="heart" size={32} color={volunteerColor} />
           </View>
-          <Text style={styles.headerTitle}>Help a Traveler</Text>
+          <Text style={styles.headerTitle}>{t('volunteer_home.header.title')}</Text>
           <Text style={styles.headerSubtitle}>
-            Browse trip requests from visually impaired travelers who need a companion
+            {t('volunteer_home.header.subtitle')}
           </Text>
         </View>
 
@@ -334,14 +336,14 @@ export default function VolunteerHomeScreen() {
             <Text style={[styles.statNumber, { color: volunteerColor }]}>
               {availableTrips.length}
             </Text>
-            <Text style={styles.statLabel}>Available Trips</Text>
+            <Text style={styles.statLabel}>{t('volunteer_home.stats.available_trips')}</Text>
           </View>
         </View>
 
         {/* Available Trips */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            <FontAwesome name="search" size={16} color={volunteerColor} /> Trips Needing Help
+            <FontAwesome name="search" size={16} color={volunteerColor} /> {t('volunteer_home.trips_section.title')}
           </Text>
 
           {availableTrips.length > 0 ? (
@@ -351,17 +353,17 @@ export default function VolunteerHomeScreen() {
               {!isAvailable ? (
                 <>
                   <FontAwesome name="circle-o" size={50} color="#ccc" />
-                  <Text style={styles.emptyTitle}>You're Not Available</Text>
+                  <Text style={styles.emptyTitle}>{t('volunteer_home.empty_state.not_available_title')}</Text>
                   <Text style={styles.emptyText}>
-                    Toggle the availability switch above to start seeing and helping travelers.
+                    {t('volunteer_home.empty_state.not_available_msg')}
                   </Text>
                 </>
               ) : (
                 <>
                   <FontAwesome name="check-circle" size={50} color="#ccc" />
-                  <Text style={styles.emptyTitle}>No Trips Available</Text>
+                  <Text style={styles.emptyTitle}>{t('volunteer_home.empty_state.no_trips_title')}</Text>
                   <Text style={styles.emptyText}>
-                    All travelers currently have companions. Check back later or pull down to refresh.
+                    {t('volunteer_home.empty_state.no_trips_msg')}
                   </Text>
                 </>
               )}
@@ -371,23 +373,23 @@ export default function VolunteerHomeScreen() {
 
         {/* Tips Section */}
         <View style={styles.tipsSection}>
-          <Text style={styles.tipsTitle}>Volunteer Tips</Text>
+          <Text style={styles.tipsTitle}>{t('volunteer_home.tips.title')}</Text>
           <View style={styles.tipItem}>
             <FontAwesome name="check" size={14} color={volunteerColor} />
             <Text style={styles.tipText}>
-              Meet at the designated meeting point 10 minutes early
+              {t('volunteer_home.tips.tip1')}
             </Text>
           </View>
           <View style={styles.tipItem}>
             <FontAwesome name="check" size={14} color={volunteerColor} />
             <Text style={styles.tipText}>
-              Offer your elbow for the traveler to hold
+              {t('volunteer_home.tips.tip2')}
             </Text>
           </View>
           <View style={styles.tipItem}>
             <FontAwesome name="check" size={14} color={volunteerColor} />
             <Text style={styles.tipText}>
-              Describe the surroundings and any obstacles
+              {t('volunteer_home.tips.tip3')}
             </Text>
           </View>
         </View>

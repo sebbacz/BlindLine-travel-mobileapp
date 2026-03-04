@@ -5,20 +5,22 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useRouter } from 'expo-router';
 import { useOnboarding } from '@/context/OnboardingContext';
-
-const OPTIONS = [
-  { key: 'completely_blind', label: 'Completely blind', icon: 'eye-slash' as const },
-  { key: 'low_vision', label: 'Low vision', icon: 'low-vision' as const },
-  { key: 'skip', label: 'Prefer not to say', icon: 'user-secret' as const },
-];
+import { useTranslation } from 'react-i18next';
 
 export default function VisionScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const router = useRouter();
   const { data, setVisualImpairment } = useOnboarding();
 
   const selected = data.visualImpairment;
+
+  const OPTIONS = [
+    { key: 'completely_blind', label: t('onboarding_vision.options.completely_blind'), icon: 'eye-slash' as const },
+    { key: 'low_vision', label: t('onboarding_vision.options.low_vision'), icon: 'low-vision' as const },
+    { key: 'skip', label: t('onboarding_vision.options.skip'), icon: 'user-secret' as const },
+  ];
 
   return (
     <View style={styles.container}>
@@ -27,11 +29,11 @@ export default function VisionScreen() {
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '25%', backgroundColor: tintColor }]} />
         </View>
-        <Text style={styles.progressText}>Step 1 of 4</Text>
+        <Text style={styles.progressText}>{t('onboarding_vision.progress')}</Text>
       </View>
 
       {/* Question */}
-      <Text style={styles.question}>What type of visual impairment do you have?</Text>
+      <Text style={styles.question}>{t('onboarding_vision.question')}</Text>
 
       {/* Options */}
       <View style={styles.options}>
@@ -76,9 +78,9 @@ export default function VisionScreen() {
         onPress={() => router.push('/(onboarding)/mobility')}
         disabled={!selected}
         accessibilityRole="button"
-        accessibilityLabel="Go to next step"
+        accessibilityLabel={t('onboarding_vision.nextButton')}
       >
-        <Text style={styles.buttonText}>Next</Text>
+        <Text style={styles.buttonText}>{t('onboarding_vision.nextButton')}</Text>
         <FontAwesome name="arrow-right" size={18} color="#fff" />
       </TouchableOpacity>
     </View>

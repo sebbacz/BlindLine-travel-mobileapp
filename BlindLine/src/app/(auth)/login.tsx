@@ -13,8 +13,10 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { Link } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 export default function LoginScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
@@ -27,14 +29,14 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email || !password) {
-      setError('Please fill in all fields.');
+      setError(t('login.errorFillFields'));
       return;
     }
     setError(null);
     try {
       await signIn(email, password);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Login failed';
+      const message = err instanceof Error ? err.message : t('login.errorLoginFailed');
       setError(message);
     }
   };
@@ -60,23 +62,23 @@ export default function LoginScreen() {
                 accessibilityLabel="BlindLine train logo"
               />
             </View>
-            <Text style={styles.appName}>BlindLine</Text>
-            <Text style={styles.tagline}>Travel together, travel freely</Text>
+            <Text style={styles.appName}>{t('landing.appName')}</Text>
+            <Text style={styles.tagline}>{t('landing.tagline')}</Text>
           </View>
 
           {/* Login Form */}
           <View style={styles.formSection}>
-            <Text style={styles.formTitle}>Welcome Back</Text>
-            <Text style={styles.formSubtitle}>Sign in to continue your journey</Text>
+            <Text style={styles.formTitle}>{t('login.welcome')}</Text>
+            <Text style={styles.formSubtitle}>{t('login.signInContinue')}</Text>
 
             {/* Email Input */}
             <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Email</Text>
+              <Text style={styles.inputLabel}>{t('login.emailLabel')}</Text>
               <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="envelope" size={18} color="#999" style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: textColor }]}
-                  placeholder="Enter your email"
+                  placeholder={t('login.emailPlaceholder')}
                   placeholderTextColor="#999"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -90,12 +92,12 @@ export default function LoginScreen() {
 
             {/* Password Input */}
             <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Password</Text>
+              <Text style={styles.inputLabel}>{t('login.passwordLabel')}</Text>
               <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="lock" size={20} color="#999" style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: textColor }]}
-                  placeholder="Enter your password"
+                  placeholder={t('login.passwordPlaceholder')}
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
@@ -105,7 +107,7 @@ export default function LoginScreen() {
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
-                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  accessibilityLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   style={styles.eyeButton}
                 >
                   <FontAwesome
@@ -128,7 +130,7 @@ export default function LoginScreen() {
               accessibilityLabel="Forgot password"
             >
               <Text style={[styles.forgotPasswordText, { color: tintColor }]}>
-                Forgot Password?
+                {t('login.forgotPassword')}
               </Text>
             </TouchableOpacity>
 
@@ -141,43 +143,23 @@ export default function LoginScreen() {
               accessibilityLabel="Sign in to your account"
             >
               {isLoading ? (
-                <Text style={styles.loginButtonText}>Signing in...</Text>
+                <Text style={styles.loginButtonText}>{t('login.signingInButton')}</Text>
               ) : (
-                <Text style={styles.loginButtonText}>Sign In</Text>
+                <Text style={styles.loginButtonText}>{t('login.signInButton')}</Text>
               )}
             </TouchableOpacity>
 
 
 
-            {/* Social Login */}
-            <View style={styles.socialButtons}>
-              <TouchableOpacity
-                style={styles.socialButton}
-                accessibilityLabel="Sign in with Google"
-              >
-                <FontAwesome name="google" size={22} color="#DB4437" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.socialButton}
-                accessibilityLabel="Sign in with Apple"
-              >
-                <FontAwesome name="apple" size={24} color={textColor} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.socialButton}
-                accessibilityLabel="Sign in with itsme"
-              >
-                <FontAwesome name="id-card" size={20} color="#FF6B35" />
-              </TouchableOpacity>
-            </View>
+
           </View>
 
           {/* Register Link */}
           <View style={styles.registerSection}>
-            <Text style={styles.registerText}>Don't have an account? </Text>
+            <Text style={styles.registerText}>{t('login.noAccount')}</Text>
             <Link href="/(auth)/register" asChild>
               <TouchableOpacity accessibilityLabel="Create a new account">
-                <Text style={[styles.registerLink, { color: tintColor }]}>Sign Up</Text>
+                <Text style={[styles.registerLink, { color: tintColor }]}>{t('login.signUpLink')}</Text>
               </TouchableOpacity>
             </Link>
           </View>
