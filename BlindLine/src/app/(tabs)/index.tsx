@@ -4,8 +4,10 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 export default function HomeScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const { user } = useAuth();
@@ -29,11 +31,11 @@ export default function HomeScreen() {
               accessibilityLabel="BlindLine train logo"
             />
           </View>
-          <Text style={styles.appName}>BlindLine</Text>
+          <Text style={styles.appName}>{t('landing.appName')}</Text>
           <Text style={styles.tagline}>
             {isTraveler
-              ? 'Your journey, our support'
-              : 'Make a difference today'}
+              ? t('home.tagline_traveler')
+              : t('home.tagline_volunteer')}
           </Text>
         </View>
 
@@ -43,36 +45,36 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={[styles.actionCard, { borderColor: tintColor }]}
               accessibilityRole="button"
-              accessibilityLabel="I need travel assistance. Tap to find a volunteer companion for your journey"
+              accessibilityLabel={t('home.needAssistance.description')}
               accessibilityHint="Opens the trip request form"
             >
               <View style={[styles.iconCircle, { backgroundColor: tintColor }]}>
                 <FontAwesome name="eye-slash" size={32} color="#fff" />
               </View>
-              <Text style={styles.cardTitle}>I Need Assistance</Text>
+              <Text style={styles.cardTitle}>{t('home.needAssistance.title')}</Text>
               <Text style={styles.cardDescription}>
-                Find a volunteer companion to travel with you on your train journey
+                {t('home.needAssistance.description')}
               </Text>
               <View style={[styles.cardButton, { backgroundColor: tintColor }]}>
-                <Text style={styles.cardButtonText}>Request a Trip</Text>
+                <Text style={styles.cardButtonText}>{t('home.needAssistance.button')}</Text>
               </View>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
               style={[styles.actionCard, { borderColor: '#4CAF50' }]}
               accessibilityRole="button"
-              accessibilityLabel="I want to volunteer. Tap to help someone travel safely"
+              accessibilityLabel={t('home.wantToHelp.description')}
               accessibilityHint="Opens available trips"
             >
               <View style={[styles.iconCircle, { backgroundColor: '#4CAF50' }]}>
                 <FontAwesome name="heart" size={32} color="#fff" />
               </View>
-              <Text style={styles.cardTitle}>I Want to Help</Text>
+              <Text style={styles.cardTitle}>{t('home.wantToHelp.title')}</Text>
               <Text style={styles.cardDescription}>
-                Volunteer your time to accompany a visually impaired traveler
+                {t('home.wantToHelp.description')}
               </Text>
               <View style={[styles.cardButton, { backgroundColor: '#4CAF50' }]}>
-                <Text style={styles.cardButtonText}>View Available Trips</Text>
+                <Text style={styles.cardButtonText}>{t('home.wantToHelp.button')}</Text>
               </View>
             </TouchableOpacity>
           )}
@@ -80,16 +82,16 @@ export default function HomeScreen() {
 
         {/* Quick Features */}
         <View style={styles.featuresSection}>
-          <Text style={styles.sectionTitle}>How It Works</Text>
+          <Text style={styles.sectionTitle}>{t('landing.howItWorks.title')}</Text>
 
           <View style={styles.featureItem}>
             <View style={[styles.featureIcon, { backgroundColor: '#E3F2FD' }]}>
               <FontAwesome name="calendar-plus-o" size={24} color={tintColor} />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Plan Your Trip</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.planYourTrip.title')}</Text>
               <Text style={styles.featureDescription}>
-                Enter your departure, destination, and preferred travel time
+                {t('landing.howItWorks.planYourTrip.description')}
               </Text>
             </View>
           </View>
@@ -99,9 +101,9 @@ export default function HomeScreen() {
               <FontAwesome name="handshake-o" size={24} color="#4CAF50" />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Get Matched</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.getMatched.title')}</Text>
               <Text style={styles.featureDescription}>
-                Our platform finds a verified volunteer traveling the same route
+                {t('landing.howItWorks.getMatched.description')}
               </Text>
             </View>
           </View>
@@ -111,9 +113,9 @@ export default function HomeScreen() {
               <FontAwesome name="comments" size={24} color="#FF9800" />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Connect & Confirm</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.connectAndConfirm.title')}</Text>
               <Text style={styles.featureDescription}>
-                Chat with your match and confirm the meeting point
+                {t('landing.howItWorks.connectAndConfirm.description')}
               </Text>
             </View>
           </View>
@@ -123,9 +125,9 @@ export default function HomeScreen() {
               <FontAwesome name="train" size={24} color="#9C27B0" />
             </View>
             <View style={styles.featureText}>
-              <Text style={styles.featureTitle}>Travel Together</Text>
+              <Text style={styles.featureTitle}>{t('landing.howItWorks.travelTogether.title')}</Text>
               <Text style={styles.featureDescription}>
-                Meet at the station and enjoy your journey with confidence
+                {t('landing.howItWorks.travelTogether.description')}
               </Text>
             </View>
           </View>
@@ -134,10 +136,10 @@ export default function HomeScreen() {
         {/* Partner Section */}
         <View style={styles.partnerSection}>
           <Text style={styles.partnerText}>
-            A Markgrave Initiative
+            {t('landing.partner.initiative')}
           </Text>
           <Text style={styles.partnerSubtext}>
-            Working together for accessible travel
+            {t('landing.partner.accessibleTravel')}
           </Text>
         </View>
       </View>

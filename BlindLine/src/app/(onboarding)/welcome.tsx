@@ -4,8 +4,10 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 export default function WelcomeScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const router = useRouter();
@@ -22,25 +24,20 @@ export default function WelcomeScreen() {
           />
         </View>
 
-        <Text style={styles.title}>Welcome to BlindLine!</Text>
+        <Text style={styles.title}>{t('welcome.title')}</Text>
 
-        <Text style={styles.description}>
-          Let's set up your profile so we can match you with the best volunteers
-          for your train journeys.
-        </Text>
+        <Text style={styles.description}>{t('welcome.description')}</Text>
 
-        <Text style={styles.subtitle}>
-          We'll ask you 4 quick questions about your needs and preferences.
-        </Text>
+        <Text style={styles.subtitle}>{t('welcome.subtitle')}</Text>
       </View>
 
       <TouchableOpacity
         style={[styles.button, { backgroundColor: tintColor }]}
         onPress={() => router.push('/(onboarding)/vision')}
         accessibilityRole="button"
-        accessibilityLabel="Get started with profile setup"
+        accessibilityLabel={t('welcome.button')}
       >
-        <Text style={styles.buttonText}>Get Started</Text>
+        <Text style={styles.buttonText}>{t('welcome.button')}</Text>
         <FontAwesome name="arrow-right" size={18} color="#fff" />
       </TouchableOpacity>
     </View>
