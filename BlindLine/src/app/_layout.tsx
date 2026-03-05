@@ -101,6 +101,7 @@ function RootLayoutNav() {
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="request-trip" options={{ title: 'Request Trip' }} />
+        <Stack.Screen name="traveler-location" options={{ title: 'Traveler Location' }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>

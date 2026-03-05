@@ -340,6 +340,18 @@ const languages = {
           thank_you: "Thank You!"
         }
       },
+      location_sharing: {
+        screen_title: 'Traveler Location',
+        share_label: 'Share My Location',
+        sharing_active: 'Sharing active',
+        track_button: 'Track Traveler',
+        waiting: "Waiting for traveler's location...",
+        last_updated: 'Last updated',
+        seconds_ago: '{{count}}s ago',
+        permission_denied_title: 'Location Permission Denied',
+        permission_denied_msg: 'Please enable location access in your device settings.',
+        error_share: 'Failed to share location',
+      },
       traveler_trips: {
         loading: "Loading your trips...",
         plan_new_trip: "Plan New Trip",
@@ -716,6 +728,18 @@ const languages = {
           trips_completed: "Reizen voltooid",
           thank_you: "Bedankt!"
         }
+      },
+      location_sharing: {
+        screen_title: 'Locatie reiziger',
+        share_label: 'Mijn locatie delen',
+        sharing_active: 'Actief gedeeld',
+        track_button: 'Reiziger volgen',
+        waiting: 'Wachten op locatie van de reiziger...',
+        last_updated: 'Laatste update',
+        seconds_ago: '{{count}}s geleden',
+        permission_denied_title: 'Locatietoegang geweigerd',
+        permission_denied_msg: 'Schakel locatietoegang in via je apparaatinstellingen.',
+        error_share: 'Locatie delen mislukt',
       },
       traveler_trips: {
         loading: "Je reizen laden...",
