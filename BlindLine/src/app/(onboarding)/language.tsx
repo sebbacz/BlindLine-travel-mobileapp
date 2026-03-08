@@ -8,7 +8,7 @@ import { useOnboarding } from '@/context/OnboardingContext';
 import { useTranslation } from 'react-i18next';
 
 export default function LanguageScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const { data, setLanguage, submitOnboarding, isSubmitting } = useOnboarding();
@@ -17,11 +17,20 @@ export default function LanguageScreen() {
   const selected = data.language;
 
   const OPTIONS = [
-    { key: 'dutch', label: t('onboarding_language.options.dutch'), icon: 'comment' as const },
-    { key: 'english', label: t('onboarding_language.options.english'), icon: 'comment' as const },
-    { key: 'french', label: t('onboarding_language.options.french'), icon: 'comment' as const },
+    { key: 'nl', label: t('onboarding_language.options.dutch'), icon: 'comment' as const },
+    { key: 'en', label: t('onboarding_language.options.english'), icon: 'comment' as const },
+    { key: 'fr', label: t('onboarding_language.options.french'), icon: 'comment' as const },
+    { key: 'pl', label: t('onboarding_language.options.polish'), icon: 'comment' as const },
+    { key: 'tr', label: t('onboarding_language.options.turkish'), icon: 'comment' as const },
     { key: 'skip', label: t('onboarding_language.options.skip'), icon: 'forward' as const },
   ];
+
+  const handleLanguageSelect = (key: string) => {
+    setLanguage(key);
+    if (key !== 'skip') {
+      i18n.changeLanguage(key);
+    }
+  };
 
   const handleComplete = async () => {
     if (!selected) return;
@@ -59,7 +68,7 @@ export default function LanguageScreen() {
                 styles.optionCard,
                 isSelected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
               ]}
-              onPress={() => setLanguage(option.key)}
+              onPress={() => handleLanguageSelect(option.key)}
               accessibilityRole="button"
               accessibilityLabel={option.label}
               accessibilityState={{ selected: isSelected }}
