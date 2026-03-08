@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -6,44 +6,46 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
-
-const VISION_OPTIONS = [
-  { key: 'completely_blind', label: 'Completely blind', icon: 'eye-slash' as const },
-  { key: 'low_vision', label: 'Low vision', icon: 'low-vision' as const },
-  { key: 'skip', label: 'Prefer not to say', icon: 'user-secret' as const },
-];
-
-const MOBILITY_OPTIONS = [
-  { key: 'white_cane', label: 'White cane', icon: 'minus' as const },
-  { key: 'guide_dog', label: 'Guide dog', icon: 'paw' as const },
-  { key: 'wheelchair', label: 'Wheelchair', icon: 'wheelchair' as const },
-];
-
-const ASSISTANCE_OPTIONS = [
-  { key: 'finding_platform', label: 'Finding the platform', icon: 'map-signs' as const },
-  { key: 'boarding_train', label: 'Boarding the train', icon: 'train' as const },
-  { key: 'finding_seat', label: 'Finding a seat', icon: 'ticket' as const },
-  { key: 'guidance_station', label: 'Guidance inside station', icon: 'building' as const },
-  { key: 'announcements', label: 'Assistance with announcements', icon: 'bullhorn' as const },
-];
-
-const LANGUAGE_OPTIONS = [
-  { key: 'dutch', label: 'Dutch', icon: 'comment' as const },
-  { key: 'english', label: 'English', icon: 'comment' as const },
-  { key: 'french', label: 'French', icon: 'comment' as const },
-];
-
-const CONTACT_OPTIONS = [
-  { key: 'chat', label: 'In-app chat', icon: 'comment' as const },
-  { key: 'phone', label: 'Phone call', icon: 'phone' as const },
-  { key: 'sms', label: 'SMS', icon: 'envelope' as const },
-];
+import { useTranslation } from 'react-i18next';
 
 export default function ProfileScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
   const { user, signOut } = useAuth();
+
+  const VISION_OPTIONS = useMemo(() => [
+    { key: 'completely_blind', label: t('onboarding_vision.options.completely_blind'), icon: 'eye-slash' as const },
+    { key: 'low_vision', label: t('onboarding_vision.options.low_vision'), icon: 'low-vision' as const },
+    { key: 'skip', label: t('onboarding_vision.options.skip'), icon: 'user-secret' as const },
+  ], [t]);
+
+  const MOBILITY_OPTIONS = useMemo(() => [
+    { key: 'white_cane', label: t('onboarding_mobility.options.white_cane'), icon: 'minus' as const },
+    { key: 'guide_dog', label: t('onboarding_mobility.options.guide_dog'), icon: 'paw' as const },
+    { key: 'wheelchair', label: t('onboarding_mobility.options.wheelchair'), icon: 'wheelchair' as const },
+  ], [t]);
+
+  const ASSISTANCE_OPTIONS = useMemo(() => [
+    { key: 'finding_platform', label: t('onboarding_assistance.options.finding_platform'), icon: 'map-signs' as const },
+    { key: 'boarding_train', label: t('onboarding_assistance.options.boarding_train'), icon: 'train' as const },
+    { key: 'finding_seat', label: t('onboarding_assistance.options.finding_seat'), icon: 'ticket' as const },
+    { key: 'guidance_station', label: t('onboarding_assistance.options.guidance_station'), icon: 'building' as const },
+    { key: 'announcements', label: t('onboarding_assistance.options.announcements'), icon: 'bullhorn' as const },
+  ], [t]);
+
+  const LANGUAGE_OPTIONS = useMemo(() => [
+    { key: 'dutch', label: t('onboarding_language.options.dutch'), icon: 'comment' as const },
+    { key: 'english', label: t('onboarding_language.options.english'), icon: 'comment' as const },
+    { key: 'french', label: t('onboarding_language.options.french'), icon: 'comment' as const },
+  ], [t]);
+
+  const CONTACT_OPTIONS = useMemo(() => [
+    { key: 'chat', label: t('profile.contact_methods.chat'), icon: 'comment' as const },
+    { key: 'phone', label: t('profile.contact_methods.phone'), icon: 'phone' as const },
+    { key: 'sms', label: t('profile.contact_methods.sms'), icon: 'envelope' as const },
+  ], [t]);
 
   // Profile info editing
   const [email, setEmail] = useState(user?.email ?? '');
@@ -234,8 +236,8 @@ export default function ProfileScreen() {
       if (error) throw error;
       setIsEditingProfile(false);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save profile';
-      Alert.alert('Error', message);
+      const message = err instanceof Error ? err.message : t('profile.alerts.error_profile');
+      Alert.alert(t('profile.alerts.error_title'), message);
     } finally {
       setIsSavingProfile(false);
     }
@@ -261,10 +263,10 @@ export default function ProfileScreen() {
 
       setOrigPrefs({ visualImpairment, mobilityAids, assistanceNeeds, language });
       setPrefsChanged(false);
-      Alert.alert('Saved', 'Your preferences have been updated.');
+      Alert.alert(t('profile.alerts.saved_title'), t('profile.alerts.traveler_msg'));
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save preferences';
-      Alert.alert('Error', message);
+      const message = err instanceof Error ? err.message : t('profile.alerts.error_prefs');
+      Alert.alert(t('profile.alerts.error_title'), message);
     } finally {
       setIsSavingPrefs(false);
     }
@@ -303,10 +305,10 @@ export default function ProfileScreen() {
         contact: volunteerContact,
       });
       setVolunteerChanged(false);
-      Alert.alert('Saved', 'Your volunteer profile has been updated.');
+      Alert.alert(t('profile.alerts.saved_title'), t('profile.alerts.volunteer_msg'));
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save volunteer profile';
-      Alert.alert('Error', message);
+      const message = err instanceof Error ? err.message : t('profile.alerts.error_volunteer');
+      Alert.alert(t('profile.alerts.error_title'), message);
     } finally {
       setIsSavingVolunteer(false);
     }
@@ -328,8 +330,8 @@ export default function ProfileScreen() {
     try {
       await signOut();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to log out';
-      Alert.alert('Error', message);
+      const message = err instanceof Error ? err.message : t('profile.alerts.error_logout');
+      Alert.alert(t('profile.alerts.error_title'), message);
     }
   };
 
@@ -341,7 +343,7 @@ export default function ProfileScreen() {
           <View style={[styles.avatar, { backgroundColor: tintColor }]}>
             <FontAwesome name="user" size={40} color="#fff" />
           </View>
-          <Text style={styles.userEmail}>{user?.email || 'No email'}</Text>
+          <Text style={styles.userEmail}>{user?.email || t('profile.no_email')}</Text>
           <View
             style={[
               styles.userTypeBadge,
@@ -354,7 +356,7 @@ export default function ProfileScreen() {
               color={isTraveler ? tintColor : '#4CAF50'}
             />
             <Text style={[styles.userTypeText, { color: isTraveler ? tintColor : '#4CAF50' }]}>
-              {isTraveler ? 'Traveler' : 'Volunteer'}
+              {isTraveler ? t('profile.user_type.traveler') : t('profile.user_type.volunteer')}
             </Text>
           </View>
         </View>
@@ -362,11 +364,11 @@ export default function ProfileScreen() {
         {/* Profile Info Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Profile Information</Text>
+            <Text style={styles.sectionTitle}>{t('profile.sections.info')}</Text>
             {!isEditingProfile ? (
               <TouchableOpacity
                 onPress={() => setIsEditingProfile(true)}
-                accessibilityLabel="Edit profile information"
+                accessibilityLabel={t('profile.actions.edit')}
               >
                 <FontAwesome name="pencil" size={16} color={tintColor} />
               </TouchableOpacity>
@@ -377,16 +379,16 @@ export default function ProfileScreen() {
                   setEmail(user?.email ?? '');
                   setPhone(user?.phone ?? '');
                 }}
-                accessibilityLabel="Cancel editing"
+                accessibilityLabel={t('profile.actions.cancel')}
               >
-                <Text style={[styles.cancelText, { color: '#E53935' }]}>Cancel</Text>
+                <Text style={[styles.cancelText, { color: '#E53935' }]}>{t('profile.actions.cancel')}</Text>
               </TouchableOpacity>
             )}
           </View>
 
           {/* Email */}
           <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Email</Text>
+            <Text style={styles.fieldLabel}>{t('profile.fields.email')}</Text>
             {isEditingProfile ? (
               <TextInput
                 style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
@@ -394,9 +396,9 @@ export default function ProfileScreen() {
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                placeholder="Enter email"
+                placeholder={t('profile.fields.placeholder_email')}
                 placeholderTextColor="#999"
-                accessibilityLabel="Email input"
+                accessibilityLabel={t('profile.fields.email')}
               />
             ) : (
               <Text style={styles.fieldValue}>{user?.email || '-'}</Text>
@@ -405,19 +407,19 @@ export default function ProfileScreen() {
 
           {/* Phone */}
           <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Phone</Text>
+            <Text style={styles.fieldLabel}>{t('profile.fields.phone')}</Text>
             {isEditingProfile ? (
               <TextInput
                 style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
-                placeholder="Enter phone number"
+                placeholder={t('profile.fields.placeholder_phone')}
                 placeholderTextColor="#999"
-                accessibilityLabel="Phone input"
+                accessibilityLabel={t('profile.fields.phone')}
               />
             ) : (
-              <Text style={styles.fieldValue}>{user?.phone || 'Not set'}</Text>
+              <Text style={styles.fieldValue}>{user?.phone || t('profile.fields.not_set')}</Text>
             )}
           </View>
 
@@ -427,10 +429,10 @@ export default function ProfileScreen() {
               onPress={handleSaveProfile}
               disabled={isSavingProfile}
               accessibilityRole="button"
-              accessibilityLabel="Save profile changes"
+              accessibilityLabel={t('profile.actions.save_changes')}
             >
               <Text style={styles.saveButtonText}>
-                {isSavingProfile ? 'Saving...' : 'Save Changes'}
+                {isSavingProfile ? t('profile.actions.saving') : t('profile.actions.save_changes')}
               </Text>
             </TouchableOpacity>
           )}
@@ -439,10 +441,10 @@ export default function ProfileScreen() {
         {/* Traveler Preferences */}
         {isTraveler && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Preferences</Text>
+            <Text style={styles.sectionTitle}>{t('profile.sections.preferences')}</Text>
 
             {/* Visual Impairment */}
-            <Text style={styles.prefGroupLabel}>Visual impairment</Text>
+            <Text style={styles.prefGroupLabel}>{t('onboarding_vision.question')}</Text>
             <View style={styles.optionsList}>
               {VISION_OPTIONS.map((opt) => {
                 const selected = visualImpairment === opt.key;
@@ -468,8 +470,8 @@ export default function ProfileScreen() {
             </View>
 
             {/* Mobility Aids */}
-            <Text style={styles.prefGroupLabel}>Mobility aids</Text>
-            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <Text style={styles.prefGroupLabel}>{t('onboarding_mobility.question')}</Text>
+            <Text style={styles.prefGroupHint}>{t('onboarding_mobility.hint')}</Text>
             <View style={styles.optionsList}>
               {MOBILITY_OPTIONS.map((opt) => {
                 const selected = mobilityAids.includes(opt.key);
@@ -498,8 +500,8 @@ export default function ProfileScreen() {
             </View>
 
             {/* Assistance Needs */}
-            <Text style={styles.prefGroupLabel}>Assistance needs</Text>
-            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <Text style={styles.prefGroupLabel}>{t('onboarding_assistance.question')}</Text>
+            <Text style={styles.prefGroupHint}>{t('onboarding_assistance.hint')}</Text>
             <View style={styles.optionsList}>
               {ASSISTANCE_OPTIONS.map((opt) => {
                 const selected = assistanceNeeds.includes(opt.key);
@@ -528,7 +530,7 @@ export default function ProfileScreen() {
             </View>
 
             {/* Language */}
-            <Text style={styles.prefGroupLabel}>Preferred language</Text>
+            <Text style={styles.prefGroupLabel}>{t('onboarding_language.question')}</Text>
             <View style={styles.optionsList}>
               {LANGUAGE_OPTIONS.map((opt) => {
                 const selected = language === opt.key;
@@ -560,10 +562,10 @@ export default function ProfileScreen() {
                 onPress={handleSavePreferences}
                 disabled={isSavingPrefs}
                 accessibilityRole="button"
-                accessibilityLabel="Save preference changes"
+                accessibilityLabel={t('profile.actions.save_preferences')}
               >
                 <Text style={styles.saveButtonText}>
-                  {isSavingPrefs ? 'Saving...' : 'Save Preferences'}
+                  {isSavingPrefs ? t('profile.actions.saving') : t('profile.actions.save_preferences')}
                 </Text>
               </TouchableOpacity>
             )}
@@ -573,64 +575,63 @@ export default function ProfileScreen() {
         {/* Volunteer Profile */}
         {isVolunteer && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Volunteer Profile</Text>
+            <Text style={styles.sectionTitle}>{t('profile.sections.volunteer')}</Text>
 
             <View style={styles.infoCard}>
-              <Text style={styles.infoTitle}>Why this matters</Text>
+              <Text style={styles.infoTitle}>{t('profile.volunteer_info.why_title')}</Text>
               <Text style={styles.infoText}>
-                Markgrave supports blind and visually restricted travelers. Your profile helps match you with
-                travelers who need last-minute assistance without NMBS 24-hour reservations.
+                {t('profile.volunteer_info.why_text')}
               </Text>
             </View>
 
-            <Text style={styles.prefGroupLabel}>Motivation</Text>
+            <Text style={styles.prefGroupLabel}>{t('profile.volunteer_info.motivation_title')}</Text>
             <TextInput
               style={[styles.fieldInput, styles.notesInput, { color: textColor, borderColor: tintColor }]}
               value={volunteerMotivation}
               onChangeText={setVolunteerMotivation}
-              placeholder="Why do you want to volunteer?"
+              placeholder={t('profile.volunteer_info.motivation_hint')}
               placeholderTextColor="#999"
               multiline={true}
               numberOfLines={4}
               textAlignVertical="top"
-              accessibilityLabel="Volunteer motivation"
+              accessibilityLabel={t('profile.volunteer_info.motivation_title')}
             />
 
-            <Text style={styles.prefGroupLabel}>Experience</Text>
+            <Text style={styles.prefGroupLabel}>{t('profile.volunteer_info.experience_title')}</Text>
             <TextInput
               style={[styles.fieldInput, styles.notesInput, { color: textColor, borderColor: tintColor }]}
               value={volunteerExperience}
               onChangeText={setVolunteerExperience}
-              placeholder="Any relevant experience?"
+              placeholder={t('profile.volunteer_info.experience_hint')}
               placeholderTextColor="#999"
               multiline={true}
               numberOfLines={4}
               textAlignVertical="top"
-              accessibilityLabel="Volunteer experience"
+              accessibilityLabel={t('profile.volunteer_info.experience_title')}
             />
 
-            <Text style={styles.prefGroupLabel}>Availability window</Text>
+            <Text style={styles.prefGroupLabel}>{t('profile.volunteer_info.availability_title')}</Text>
             <TextInput
               style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
               value={volunteerAvailability}
               onChangeText={setVolunteerAvailability}
-              placeholder="e.g., Weekdays 18:00-21:00"
+              placeholder={t('profile.volunteer_info.availability_hint')}
               placeholderTextColor="#999"
-              accessibilityLabel="Volunteer availability"
+              accessibilityLabel={t('profile.volunteer_info.availability_title')}
             />
 
-            <Text style={styles.prefGroupLabel}>Preferred stations</Text>
+            <Text style={styles.prefGroupLabel}>{t('profile.volunteer_info.routes_title')}</Text>
             <TextInput
               style={[styles.fieldInput, { color: textColor, borderColor: tintColor }]}
               value={volunteerStations}
               onChangeText={setVolunteerStations}
-              placeholder="e.g., Antwerp-Central, Brussels-Central"
+              placeholder={t('profile.volunteer_info.routes_hint')}
               placeholderTextColor="#999"
-              accessibilityLabel="Preferred stations"
+              accessibilityLabel={t('profile.volunteer_info.routes_title')}
             />
 
-            <Text style={styles.prefGroupLabel}>Languages you speak</Text>
-            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <Text style={styles.prefGroupLabel}>{t('profile.volunteer_info.languages_title')}</Text>
+            <Text style={styles.prefGroupHint}>{t('profile.volunteer_info.languages_hint')}</Text>
             <View style={styles.optionsList}>
               {LANGUAGE_OPTIONS.map((opt) => {
                 const selected = volunteerLanguages.includes(opt.key);
@@ -658,8 +659,8 @@ export default function ProfileScreen() {
               })}
             </View>
 
-            <Text style={styles.prefGroupLabel}>Comfortable assisting with</Text>
-            <Text style={styles.prefGroupHint}>Select all that apply</Text>
+            <Text style={styles.prefGroupLabel}>{t('profile.volunteer_info.assisting_title')}</Text>
+            <Text style={styles.prefGroupHint}>{t('profile.volunteer_info.assisting_hint')}</Text>
             <View style={styles.optionsList}>
               {ASSISTANCE_OPTIONS.map((opt) => {
                 const selected = volunteerAssistance.includes(opt.key);
@@ -687,7 +688,7 @@ export default function ProfileScreen() {
               })}
             </View>
 
-            <Text style={styles.prefGroupLabel}>Preferred contact</Text>
+            <Text style={styles.prefGroupLabel}>{t('profile.volunteer_info.contact_title')}</Text>
             <View style={styles.optionsList}>
               {CONTACT_OPTIONS.map((opt) => {
                 const selected = volunteerContact === opt.key;
@@ -718,10 +719,10 @@ export default function ProfileScreen() {
                 onPress={handleSaveVolunteerProfile}
                 disabled={isSavingVolunteer}
                 accessibilityRole="button"
-                accessibilityLabel="Save volunteer profile changes"
+                accessibilityLabel={t('profile.actions.save_volunteer')}
               >
                 <Text style={styles.saveButtonText}>
-                  {isSavingVolunteer ? 'Saving...' : 'Save Volunteer Profile'}
+                  {isSavingVolunteer ? t('profile.actions.saving') : t('profile.actions.save_volunteer')}
                 </Text>
               </TouchableOpacity>
             )}
@@ -733,10 +734,10 @@ export default function ProfileScreen() {
           style={styles.logoutButton}
           onPress={handleLogout}
           accessibilityRole="button"
-          accessibilityLabel="Log out of your account"
+          accessibilityLabel={t('profile.actions.logout')}
         >
           <FontAwesome name="sign-out" size={20} color="#E53935" />
-          <Text style={styles.logoutText}>Log Out</Text>
+          <Text style={styles.logoutText}>{t('profile.actions.logout')}</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
