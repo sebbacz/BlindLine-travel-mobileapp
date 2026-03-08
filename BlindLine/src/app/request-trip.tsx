@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Keyboard,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -17,6 +18,8 @@ import { useAuth } from '@/context/AuthContext';
 import { createTripRequest } from '@/services/tripService';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { supabase } from '@/lib/supabase';
 
 // Belgian train stations
 const STATIONS = [
@@ -49,16 +52,41 @@ export default function RequestTripScreen() {
   const [departureDate, setDepartureDate] = useState(new Date());
   const [showDepartureDropdown, setShowDepartureDropdown] = useState(false);
   const [showArrivalDropdown, setShowArrivalDropdown] = useState(false);
-  const [showDateDropdown, setShowDateDropdown] = useState(false);
-  const [showTimeDropdown, setShowTimeDropdown] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [favoriteStations, setFavoriteStations] = useState<string[]>([]);
+
+  useEffect(() => {
+    const fetchFavoriteStations = async () => {
+      if (!user) return;
+      try {
+        const { data, error } = await supabase
+          .from('trip_request')
+          .select('arrival_station')
+          .eq('vip_user_id', user.id)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Get unique arrival stations from recent trips
+        const unique = Array.from(new Set(data.map(t => t.arrival_station))).slice(0, 3);
+        setFavoriteStations(unique);
+      } catch (err) {
+        console.error('Error fetching favorites:', err);
+      }
+    };
+
+    fetchFavoriteStations();
+  }, [user]);
 
   const filterStations = (query: string) => {
     if (!query) return STATIONS;
-    return STATIONS.filter((station) =>
+    const filtered = STATIONS.filter((station) =>
       station.toLowerCase().includes(query.toLowerCase())
     );
+    return filtered.length > 0 ? filtered : STATIONS;
   };
 
   const handleSubmit = async () => {
@@ -127,30 +155,26 @@ export default function RequestTripScreen() {
     });
   };
 
-  const buildDateOptions = () => {
-    const today = new Date();
-    const options: Date[] = [];
-    for (let i = 0; i < 30; i += 1) {
-      const next = new Date(today);
-      next.setDate(today.getDate() + i);
-      options.push(next);
-    }
-    return options;
+  const onDateChange = (event: any, selectedDate?: Date) => {
+    const currentDate = selectedDate || departureDate;
+    setShowDatePicker(Platform.OS === 'ios');
+
+    // Preserve the time when changing date
+    const updated = new Date(currentDate);
+    updated.setHours(departureDate.getHours());
+    updated.setMinutes(departureDate.getMinutes());
+    setDepartureDate(updated);
   };
 
-  const buildTimeOptions = (stepMinutes = 15) => {
-    const options: Date[] = [];
-    const base = new Date(departureDate);
-    base.setSeconds(0);
-    base.setMilliseconds(0);
-    for (let hour = 0; hour < 24; hour += 1) {
-      for (let minute = 0; minute < 60; minute += stepMinutes) {
-        const option = new Date(base);
-        option.setHours(hour, minute, 0, 0);
-        options.push(option);
-      }
-    }
-    return options;
+  const onTimeChange = (event: any, selectedTime?: Date) => {
+    const currentTime = selectedTime || departureDate;
+    setShowTimePicker(Platform.OS === 'ios');
+
+    // Preserve the date when changing time
+    const updated = new Date(departureDate);
+    updated.setHours(currentTime.getHours());
+    updated.setMinutes(currentTime.getMinutes());
+    setDepartureDate(updated);
   };
 
   return (
@@ -165,17 +189,6 @@ export default function RequestTripScreen() {
         automaticallyAdjustKeyboardInsets={true}
       >
         <View style={styles.container}>
-          {/* Header */}
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => router.back()}
-              accessibilityLabel="Go back"
-            >
-              <FontAwesome name="arrow-left" size={20} color={textColor} />
-            </TouchableOpacity>
-          </View>
-
           {/* Title Section */}
           <View style={styles.titleSection}>
             <View style={[styles.iconContainer, { backgroundColor: `${tintColor}15` }]}>
@@ -192,29 +205,39 @@ export default function RequestTripScreen() {
             {/* Departure Station */}
             <View style={[styles.inputContainer, showDepartureDropdown && styles.inputContainerRaised]}>
               <Text style={styles.inputLabel}>{t('request_trip.labels.departure')}</Text>
-              <TouchableOpacity
-                style={[styles.inputWrapper, { borderColor: tintColor }]}
-                onPress={() => {
-                  setShowDepartureDropdown(!showDepartureDropdown);
-                  setShowArrivalDropdown(false);
-                }}
-              >
+              <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="circle-o" size={16} color={tintColor} style={styles.inputIcon} />
-                <Text style={[styles.inputText, !departureStation && styles.placeholder]}>
-                  {departureStation || t('request_trip.placeholders.departure')}
-                </Text>
-                <FontAwesome name="chevron-down" size={14} color="#999" />
-              </TouchableOpacity>
+                <TextInput
+                  style={[styles.inputText, { color: textColor }]}
+                  value={departureStation}
+                  onChangeText={(text) => {
+                    setDepartureStation(text);
+                    setShowDepartureDropdown(true);
+                  }}
+                  onFocus={() => {
+                    setShowDepartureDropdown(true);
+                    setShowArrivalDropdown(false);
+                    setShowDatePicker(false);
+                    setShowTimePicker(false);
+                  }}
+                  placeholder={t('request_trip.placeholders.departure')}
+                  placeholderTextColor="#999"
+                />
+                <TouchableOpacity onPress={() => setShowDepartureDropdown(!showDepartureDropdown)}>
+                  <FontAwesome name={showDepartureDropdown ? "chevron-up" : "chevron-down"} size={14} color="#999" />
+                </TouchableOpacity>
+              </View>
               {showDepartureDropdown && (
                 <View style={styles.dropdown}>
                   <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {filterStations('').map((station) => (
+                    {filterStations(departureStation).map((station) => (
                       <TouchableOpacity
                         key={station}
                         style={styles.dropdownItem}
                         onPress={() => {
                           setDepartureStation(station);
                           setShowDepartureDropdown(false);
+                          Keyboard.dismiss();
                         }}
                       >
                         <Text style={styles.dropdownText}>{station}</Text>
@@ -227,30 +250,56 @@ export default function RequestTripScreen() {
 
             {/* Arrival Station */}
             <View style={[styles.inputContainer, showArrivalDropdown && styles.inputContainerRaisedSecondary]}>
-              <Text style={styles.inputLabel}>{t('request_trip.labels.arrival')}</Text>
-              <TouchableOpacity
-                style={[styles.inputWrapper, { borderColor: tintColor }]}
-                onPress={() => {
-                  setShowArrivalDropdown(!showArrivalDropdown);
-                  setShowDepartureDropdown(false);
-                }}
-              >
+              <View style={styles.arrivalLabelContainer}>
+                <Text style={styles.inputLabel}>{t('request_trip.labels.arrival')}</Text>
+                {favoriteStations.length > 0 && (
+                  <View style={styles.favoritesContainer}>
+                    {favoriteStations.map((fav) => (
+                      <TouchableOpacity
+                        key={fav}
+                        style={[styles.favoriteBadge, { backgroundColor: `${tintColor}15` }]}
+                        onPress={() => setArrivalStation(fav)}
+                      >
+                        <FontAwesome name="star" size={10} color={tintColor} />
+                        <Text style={[styles.favoriteText, { color: tintColor }]}>{fav}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+              <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="map-marker" size={18} color={tintColor} style={styles.inputIcon} />
-                <Text style={[styles.inputText, !arrivalStation && styles.placeholder]}>
-                  {arrivalStation || t('request_trip.placeholders.arrival')}
-                </Text>
-                <FontAwesome name="chevron-down" size={14} color="#999" />
-              </TouchableOpacity>
+                <TextInput
+                  style={[styles.inputText, { color: textColor }]}
+                  value={arrivalStation}
+                  onChangeText={(text) => {
+                    setArrivalStation(text);
+                    setShowArrivalDropdown(true);
+                  }}
+                  onFocus={() => {
+                    setShowArrivalDropdown(true);
+                    setShowDepartureDropdown(false);
+                    setShowDatePicker(false);
+                    setShowTimePicker(false);
+                  }}
+                  placeholder={t('request_trip.placeholders.arrival')}
+                  placeholderTextColor="#999"
+                />
+                <TouchableOpacity onPress={() => setShowArrivalDropdown(!showArrivalDropdown)}>
+                  <FontAwesome name={showArrivalDropdown ? "chevron-up" : "chevron-down"} size={14} color="#999" />
+                </TouchableOpacity>
+              </View>
               {showArrivalDropdown && (
                 <View style={styles.dropdown}>
                   <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {filterStations('').map((station) => (
+                    {filterStations(arrivalStation).map((station) => (
                       <TouchableOpacity
                         key={station}
                         style={styles.dropdownItem}
                         onPress={() => {
                           setArrivalStation(station);
                           setShowArrivalDropdown(false);
+                          Keyboard.dismiss();
                         }}
                       >
                         <Text style={styles.dropdownText}>{station}</Text>
@@ -262,81 +311,74 @@ export default function RequestTripScreen() {
             </View>
 
             {/* Date Selection */}
-            <View style={[styles.inputContainer, showDateDropdown && styles.inputContainerRaised]}>
+            <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>{t('request_trip.labels.date')}</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
-                  setShowDateDropdown(!showDateDropdown);
-                  setShowTimeDropdown(false);
+                  setShowDatePicker(true);
+                  setShowTimePicker(false);
                   setShowDepartureDropdown(false);
                   setShowArrivalDropdown(false);
+                  Keyboard.dismiss();
                 }}
               >
                 <FontAwesome name="calendar" size={16} color={tintColor} style={styles.inputIcon} />
                 <Text style={styles.inputText}>{formatDate(departureDate)}</Text>
                 <FontAwesome name="chevron-down" size={14} color="#999" />
               </TouchableOpacity>
-              {showDateDropdown && (
-                <View style={styles.dropdown}>
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {buildDateOptions().map((dateOption) => (
-                      <TouchableOpacity
-                        key={dateOption.toISOString()}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          const updated = new Date(departureDate);
-                          updated.setFullYear(dateOption.getFullYear());
-                          updated.setMonth(dateOption.getMonth());
-                          updated.setDate(dateOption.getDate());
-                          setDepartureDate(updated);
-                          setShowDateDropdown(false);
-                        }}
-                      >
-                        <Text style={styles.dropdownText}>{formatDate(dateOption)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
+              {showDatePicker && (
+                <DateTimePicker
+                  value={departureDate}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  onChange={onDateChange}
+                  minimumDate={new Date()}
+                />
+              )}
+              {Platform.OS === 'ios' && showDatePicker && (
+                <TouchableOpacity
+                  style={styles.pickerDone}
+                  onPress={() => setShowDatePicker(false)}
+                >
+                  <Text style={[styles.pickerDoneText, { color: tintColor }]}>Done</Text>
+                </TouchableOpacity>
               )}
             </View>
 
             {/* Time Selection */}
-            <View style={[styles.inputContainer, showTimeDropdown && styles.inputContainerRaisedSecondary]}>
+            <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>{t('request_trip.labels.time')}</Text>
               <TouchableOpacity
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
-                  setShowTimeDropdown(!showTimeDropdown);
-                  setShowDateDropdown(false);
+                  setShowTimePicker(true);
+                  setShowDatePicker(false);
                   setShowDepartureDropdown(false);
                   setShowArrivalDropdown(false);
+                  Keyboard.dismiss();
                 }}
               >
                 <FontAwesome name="clock-o" size={18} color={tintColor} style={styles.inputIcon} />
                 <Text style={styles.inputText}>{formatTime(departureDate)}</Text>
                 <FontAwesome name="chevron-down" size={14} color="#999" />
               </TouchableOpacity>
-              {showTimeDropdown && (
-                <View style={styles.dropdown}>
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {buildTimeOptions().map((timeOption) => (
-                      <TouchableOpacity
-                        key={timeOption.toISOString()}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          const updated = new Date(departureDate);
-                          updated.setHours(timeOption.getHours());
-                          updated.setMinutes(timeOption.getMinutes());
-                          setDepartureDate(updated);
-                          setShowTimeDropdown(false);
-                        }}
-                      >
-                        <Text style={styles.dropdownText}>{formatTime(timeOption)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
+              {showTimePicker && (
+                <DateTimePicker
+                  value={departureDate}
+                  mode="time"
+                  is24Hour={true}
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  onChange={onTimeChange}
+                />
+              )}
+              {Platform.OS === 'ios' && showTimePicker && (
+                <TouchableOpacity
+                  style={styles.pickerDone}
+                  onPress={() => setShowTimePicker(false)}
+                >
+                  <Text style={[styles.pickerDoneText, { color: tintColor }]}>Done</Text>
+                </TouchableOpacity>
               )}
             </View>
 
@@ -417,15 +459,6 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: 16,
   },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(128, 128, 128, 0.3)',
-  },
   titleSection: {
     alignItems: 'center',
     marginBottom: 24,
@@ -468,6 +501,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     marginBottom: 8,
+  },
+  arrivalLabelContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  favoritesContainer: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  favoriteBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  favoriteText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -582,15 +637,12 @@ const styles = StyleSheet.create({
   },
   pickerDone: {
     alignSelf: 'flex-end',
-    borderWidth: 1,
-    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginTop: 6,
-    marginBottom: 10,
+    paddingVertical: 8,
+    marginTop: 4,
   },
   pickerDoneText: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '600',
   },
 });

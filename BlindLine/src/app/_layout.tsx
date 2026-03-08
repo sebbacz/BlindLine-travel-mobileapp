@@ -9,7 +9,7 @@ import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { I18nextProvider } from 'react-i18next';
+import { I18nextProvider, useTranslation } from 'react-i18next';
 import i18n from '../core/i18n';
 
 export {
@@ -56,6 +56,7 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const { user, isAuthenticated, isLoading } = useAuth();
   const segments = useSegments();
@@ -100,8 +101,14 @@ function RootLayoutNav() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="request-trip" options={{ title: 'Request Trip' }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="request-trip"
+          options={{
+            title: t('request_trip.header'),
+            headerShown: true,
+            headerBackTitle: t('common.return')
+          }}
+        />
       </Stack>
     </ThemeProvider>
   );

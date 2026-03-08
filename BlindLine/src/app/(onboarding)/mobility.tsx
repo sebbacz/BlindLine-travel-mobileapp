@@ -14,21 +14,16 @@ export default function MobilityScreen() {
   const router = useRouter();
   const { data, setMobilityAids } = useOnboarding();
 
-  const selected = data.mobilityAids;
+  const selected = data.mobilityAids[0] || '';
 
   const OPTIONS = [
-    { key: 'white_cane', label: t('onboarding_mobility.options.white_cane'), icon: 'minus' as const },
-    { key: 'guide_dog', label: t('onboarding_mobility.options.guide_dog'), icon: 'paw' as const },
-    { key: 'wheelchair', label: t('onboarding_mobility.options.wheelchair'), icon: 'wheelchair' as const },
+    { key: 'yes', label: t('onboarding_mobility.options.yes'), icon: 'check' as const },
+    { key: 'no', label: t('onboarding_mobility.options.no'), icon: 'close' as const },
     { key: 'skip', label: t('onboarding_mobility.options.skip'), icon: 'forward' as const },
   ];
 
-  const toggleOption = (key: string) => {
-    if (selected.includes(key)) {
-      setMobilityAids(selected.filter((item) => item !== key));
-    } else {
-      setMobilityAids([...selected, key]);
-    }
+  const selectOption = (key: string) => {
+    setMobilityAids([key]);
   };
 
   return (
@@ -43,12 +38,12 @@ export default function MobilityScreen() {
 
       {/* Question */}
       <Text style={styles.question}>{t('onboarding_mobility.question')}</Text>
-      <Text style={styles.hint}>{t('onboarding_mobility.hint')}</Text>
+      {t('onboarding_mobility.hint') ? <Text style={styles.hint}>{t('onboarding_mobility.hint')}</Text> : null}
 
       {/* Options */}
       <View style={styles.options}>
         {OPTIONS.map((option) => {
-          const isSelected = selected.includes(option.key);
+          const isSelected = selected === option.key;
           return (
             <TouchableOpacity
               key={option.key}
@@ -56,10 +51,10 @@ export default function MobilityScreen() {
                 styles.optionCard,
                 isSelected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
               ]}
-              onPress={() => toggleOption(option.key)}
-              accessibilityRole="checkbox"
+              onPress={() => selectOption(option.key)}
+              accessibilityRole="radio"
               accessibilityLabel={option.label}
-              accessibilityState={{ checked: isSelected }}
+              accessibilityState={{ selected: isSelected }}
             >
               <FontAwesome
                 name={option.icon}

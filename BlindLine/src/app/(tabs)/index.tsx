@@ -5,6 +5,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from 'react-i18next';
+import { router } from 'expo-router';
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -43,13 +44,14 @@ export default function HomeScreen() {
         <View style={styles.actionCardsContainer}>
           {isTraveler ? (
             <TouchableOpacity
-              style={[styles.actionCard, { borderColor: tintColor }]}
+              style={styles.actionCard}
+              onPress={() => router.push('/request-trip')}
               accessibilityRole="button"
               accessibilityLabel={t('home.needAssistance.description')}
               accessibilityHint="Opens the trip request form"
             >
-              <View style={[styles.iconCircle, { backgroundColor: tintColor }]}>
-                <FontAwesome name="eye-slash" size={32} color="#fff" />
+              <View style={[styles.iconCircle, { backgroundColor: `${tintColor}15` }]}>
+                <FontAwesome name="eye-slash" size={32} color={tintColor} />
               </View>
               <Text style={styles.cardTitle}>{t('home.needAssistance.title')}</Text>
               <Text style={styles.cardDescription}>
@@ -57,17 +59,19 @@ export default function HomeScreen() {
               </Text>
               <View style={[styles.cardButton, { backgroundColor: tintColor }]}>
                 <Text style={styles.cardButtonText}>{t('home.needAssistance.button')}</Text>
+                <FontAwesome name="chevron-right" size={14} color="#fff" />
               </View>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
-              style={[styles.actionCard, { borderColor: '#4CAF50' }]}
+              style={styles.actionCard}
+              onPress={() => router.push('/(tabs)/volunteer-home')}
               accessibilityRole="button"
               accessibilityLabel={t('home.wantToHelp.description')}
               accessibilityHint="Opens available trips"
             >
-              <View style={[styles.iconCircle, { backgroundColor: '#4CAF50' }]}>
-                <FontAwesome name="heart" size={32} color="#fff" />
+              <View style={[styles.iconCircle, { backgroundColor: '#4CAF5015' }]}>
+                <FontAwesome name="heart" size={32} color="#4CAF50" />
               </View>
               <Text style={styles.cardTitle}>{t('home.wantToHelp.title')}</Text>
               <Text style={styles.cardDescription}>
@@ -75,6 +79,7 @@ export default function HomeScreen() {
               </Text>
               <View style={[styles.cardButton, { backgroundColor: '#4CAF50' }]}>
                 <Text style={styles.cardButtonText}>{t('home.wantToHelp.button')}</Text>
+                <FontAwesome name="chevron-right" size={14} color="#fff" />
               </View>
             </TouchableOpacity>
           )}
@@ -187,40 +192,53 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   actionCard: {
-    borderWidth: 2,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 24,
     alignItems: 'center',
+    backgroundColor: 'rgba(128, 128, 128, 0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(128, 128, 128, 0.1)',
   },
   iconCircle: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 20,
   },
   cardTitle: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: 'bold',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   cardDescription: {
-    fontSize: 14,
+    fontSize: 16,
     textAlign: 'center',
-    opacity: 0.7,
-    marginBottom: 16,
-    lineHeight: 20,
+    opacity: 0.6,
+    marginBottom: 24,
+    lineHeight: 22,
+    paddingHorizontal: 10,
   },
   cardButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 32,
-    borderRadius: 25,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 40,
+    borderRadius: 30,
+    gap: 12,
+    width: '100%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   cardButtonText: {
     color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
   },
   featuresSection: {
     marginTop: 40,

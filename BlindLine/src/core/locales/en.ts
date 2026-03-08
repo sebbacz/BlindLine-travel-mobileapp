@@ -1,5 +1,9 @@
 export const en = {
   translation: {
+    common: {
+      return: "Return",
+      back: "Back"
+    },
     tabs: {
       home: "Home",
       my_trips: "My Trips",
@@ -235,11 +239,10 @@ export const en = {
     onboarding_mobility: {
       progress: "Step 2 of 4",
       question: "Do you use any mobility aids?",
-      hint: "Select all that apply",
+      hint: "",
       options: {
-        white_cane: "White cane",
-        guide_dog: "Guide dog",
-        wheelchair: "Wheelchair",
+        yes: "Yes",
+        no: "No",
         skip: "Skip"
       },
       nextButton: "Next"
@@ -314,9 +317,8 @@ export const en = {
     volunteer_trips: {
       loading: "Loading your trips...",
       mobility_labels: {
-        white_cane: "White cane",
-        guide_dog: "Guide dog",
-        wheelchair: "Wheelchair"
+        yes: "Mobility aids",
+        no: "No mobility aids"
       },
       assistance_labels: {
         finding_platform: "Finding platform",
