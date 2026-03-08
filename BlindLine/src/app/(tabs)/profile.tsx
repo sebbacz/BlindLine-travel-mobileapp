@@ -22,9 +22,8 @@ export default function ProfileScreen() {
   ], [t]);
 
   const MOBILITY_OPTIONS = useMemo(() => [
-    { key: 'white_cane', label: t('onboarding_mobility.options.white_cane'), icon: 'minus' as const },
-    { key: 'guide_dog', label: t('onboarding_mobility.options.guide_dog'), icon: 'paw' as const },
-    { key: 'wheelchair', label: t('onboarding_mobility.options.wheelchair'), icon: 'wheelchair' as const },
+    { key: 'yes', label: t('onboarding_mobility.options.yes'), icon: 'check' as const },
+    { key: 'no', label: t('onboarding_mobility.options.no'), icon: 'close' as const },
   ], [t]);
 
   const ASSISTANCE_OPTIONS = useMemo(() => [
@@ -471,7 +470,6 @@ export default function ProfileScreen() {
 
             {/* Mobility Aids */}
             <Text style={styles.prefGroupLabel}>{t('onboarding_mobility.question')}</Text>
-            <Text style={styles.prefGroupHint}>{t('onboarding_mobility.hint')}</Text>
             <View style={styles.optionsList}>
               {MOBILITY_OPTIONS.map((opt) => {
                 const selected = mobilityAids.includes(opt.key);
@@ -482,9 +480,9 @@ export default function ProfileScreen() {
                       styles.optionCard,
                       selected && { borderColor: tintColor, backgroundColor: `${tintColor}10` },
                     ]}
-                    onPress={() => toggleMultiOption(mobilityAids, setMobilityAids, opt.key)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected }}
+                    onPress={() => setMobilityAids([opt.key])}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
                     accessibilityLabel={opt.label}
                   >
                     <FontAwesome name={opt.icon} size={20} color={selected ? tintColor : '#999'} />

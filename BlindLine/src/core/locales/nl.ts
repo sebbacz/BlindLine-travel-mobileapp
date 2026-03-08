@@ -1,7 +1,7 @@
 export const nl = {
   translation: {
     tabs: {
-      home: "Start",
+      home: "Terug",
       my_trips: "Mijn Reizen",
       volunteer: "Vrijwilliger",
       my_volunteering: "Mijn Hulp",
@@ -92,7 +92,7 @@ export const nl = {
         routes_hint: "bijv. Antwerpen-Centraal, Brussel-Centraal",
         languages_title: "Talen die je spreekt",
         languages_hint: "Selecteer alles wat van toepassing is",
-        assisting_title: "Comfortabel bij het helpen met",
+        assisting_title: "Comfortable bij het helpen met",
         assisting_hint: "Selecteer alles wat van toepassing is",
         contact_title: "Voorkeurscontact",
         add_window: "Venster toevoegen",
@@ -235,11 +235,10 @@ export const nl = {
     onboarding_mobility: {
       progress: "Step 2 van 4",
       question: "Gebruikt u mobiliteitshulpmiddelen?",
-      hint: "Selecteer alles wat van toepassing is",
+      hint: "",
       options: {
-        white_cane: "Witte stok",
-        guide_dog: "Geleidehond",
-        wheelchair: "Rolstoel",
+        yes: "Ja",
+        no: "Nee",
         skip: "Overslaan"
       },
       nextButton: "Volgende"
@@ -314,9 +313,8 @@ export const nl = {
     volunteer_trips: {
       loading: "Je reizen laden...",
       mobility_labels: {
-        white_cane: "Witte stok",
-        guide_dog: "Geleidehond",
-        wheelchair: "Rolstoel"
+        yes: "Mobiliteitshulpmiddelen",
+        no: "Geen mobiliteitshulpmiddelen"
       },
       assistance_labels: {
         finding_platform: "Perron vinden",
