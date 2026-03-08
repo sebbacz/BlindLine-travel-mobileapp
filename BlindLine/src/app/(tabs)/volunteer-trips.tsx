@@ -20,8 +20,11 @@ import {
   completeTrip,
   acceptMatch,
   declineMatch,
+  submitReview,
+  subscribeToVolunteerMatches,
   TripWithMatch,
 } from '@/services/tripService';
+import ReviewModal from '@/components/ReviewModal';
 
 export default function VolunteerTripsScreen() {
   const { t } = useTranslation();
@@ -41,6 +44,8 @@ export default function VolunteerTripsScreen() {
   const [myTrips, setMyTrips] = useState<TripWithMatch[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [reviewModalVisible, setReviewModalVisible] = useState(false);
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
 
   const loadMyTrips = useCallback(async () => {
     if (!user) return;
@@ -58,10 +63,30 @@ export default function VolunteerTripsScreen() {
     loadMyTrips();
   }, [loadMyTrips]);
 
+  // Real-time updates
+  useEffect(() => {
+    if (!user) return;
+    const subscription = subscribeToVolunteerMatches(user.id, loadMyTrips);
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [user, loadMyTrips]);
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     loadMyTrips();
   }, [loadMyTrips]);
+
+  const handleReviewSubmit = async (rating: number, comment: string) => {
+    if (!selectedTripId) return;
+    try {
+      await submitReview(selectedTripId, rating, comment);
+      Alert.alert('Success', 'Thank you for your review!');
+      loadMyTrips(); // Refresh to hide review button
+    } catch (error) {
+      throw error; // Let ReviewModal handle it
+    }
+  };
 
   const formatMobilityAids = (aids: string[] | null | undefined): string | null => {
     if (!aids || aids.length === 0) return null;
@@ -275,7 +300,7 @@ export default function VolunteerTripsScreen() {
     (t) => t.status === 'MATCHED' && t.match?.status === 'ACTIVE'
   );
   const pastTrips = myTrips.filter(
-    (t) => !pendingRequests.includes(t) && !activeTrips.includes(t)
+    (t) => t.status === 'COMPLETED' || t.status === 'CANCELED' || t.match?.status === 'COMPLETED' || t.match?.status === 'CANCELED'
   );
 
   const renderTripCard = (trip: TripWithMatch, section: 'pending' | 'active' | 'past') => {
@@ -285,6 +310,7 @@ export default function VolunteerTripsScreen() {
     const statusColor = getStatusColor(trip.status, matchStatus);
     const isPending = section === 'pending';
     const isActive = section === 'active';
+    const isPast = section === 'past';
 
     return (
       <View
@@ -418,6 +444,21 @@ export default function VolunteerTripsScreen() {
             </TouchableOpacity>
           </View>
         )}
+
+        {isPast && trip.status === 'COMPLETED' && !trip.has_review && (
+          <View style={styles.actionButtons}>
+            <TouchableOpacity
+              style={[styles.actionButton, { backgroundColor: tintColor }]}
+              onPress={() => {
+                setSelectedTripId(trip.id);
+                setReviewModalVisible(true);
+              }}
+            >
+              <FontAwesome name="star" size={16} color="#fff" />
+              <Text style={styles.actionButtonText}>Review Traveler</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     );
   };
@@ -432,92 +473,101 @@ export default function VolunteerTripsScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.scrollView}
-      contentContainerStyle={styles.scrollContent}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={volunteerColor}
-        />
-      }
-    >
-      <View style={styles.container}>
-        {pendingRequests.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.pendingHeader}>
-              <View style={[styles.pendingBadge, { backgroundColor: `${pendingColor}20` }]}>
-                <Text style={[styles.pendingBadgeText, { color: pendingColor }]}>
-                  {pendingRequests.length}
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={volunteerColor}
+          />
+        }
+      >
+        <View style={styles.container}>
+          {pendingRequests.length > 0 && (
+            <View style={styles.section}>
+              <View style={styles.pendingHeader}>
+                <View style={[styles.pendingBadge, { backgroundColor: `${pendingColor}20` }]}>
+                  <Text style={[styles.pendingBadgeText, { color: pendingColor }]}>
+                    {pendingRequests.length}
+                  </Text>
+                </View>
+                <Text style={styles.sectionTitle}>
+                  <FontAwesome name="bell" size={16} color={pendingColor} /> {t('volunteer_trips.sections.pending')}
                 </Text>
               </View>
-              <Text style={styles.sectionTitle}>
-                <FontAwesome name="bell" size={16} color={pendingColor} /> {t('volunteer_trips.sections.pending')}
+              <Text style={styles.pendingHint}>
+                {t('volunteer_trips.alerts.accept_success_msg').split('.')[0]}
               </Text>
+
+              {pendingRequests.map((trip) => renderTripCard(trip, 'pending'))}
             </View>
-            <Text style={styles.pendingHint}>
-              {t('volunteer_trips.alerts.accept_success_msg').split('.')[0]}
+          )}
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>
+              <FontAwesome name="star" size={16} color={volunteerColor} /> {t('volunteer_trips.sections.active')}
             </Text>
 
-            {pendingRequests.map((trip) => renderTripCard(trip, 'pending'))}
-          </View>
-        )}
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            <FontAwesome name="star" size={16} color={volunteerColor} /> {t('volunteer_trips.sections.active')}
-          </Text>
-
-          {activeTrips.length > 0 ? (
-            activeTrips.map((trip) => renderTripCard(trip, 'active'))
-          ) : (
-            <View style={styles.emptyState}>
-              <FontAwesome name="calendar-check-o" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>{t('volunteer_trips.empty.no_active')}</Text>
-              <Text style={styles.emptySubtext}>
-                {pendingRequests.length > 0
-                  ? t('volunteer_trips.empty.no_active_hint_pending')
-                  : t('volunteer_trips.empty.no_active_hint_none')}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            <FontAwesome name="history" size={16} color="#666" /> {t('volunteer_trips.sections.past')}
-          </Text>
-
-          {pastTrips.length > 0 ? (
-            pastTrips.map((trip) => renderTripCard(trip, 'past'))
-          ) : (
-            <View style={styles.emptyState}>
-              <FontAwesome name="history" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>{t('volunteer_trips.empty.no_past')}</Text>
-            </View>
-          )}
-        </View>
-
-        {pastTrips.filter((t) => t.status === 'COMPLETED').length > 0 && (
-          <View style={styles.statsSection}>
-            <Text style={styles.statsTitle}>{t('volunteer_trips.impact.title')}</Text>
-            <View style={styles.statsGrid}>
-              <View style={styles.statCard}>
-                <Text style={[styles.statNumber, { color: volunteerColor }]}>
-                  {pastTrips.filter((t) => t.status === 'COMPLETED').length}
+            {activeTrips.length > 0 ? (
+              activeTrips.map((trip) => renderTripCard(trip, 'active'))
+            ) : (
+              <View style={styles.emptyState}>
+                <FontAwesome name="calendar-check-o" size={40} color="#ccc" />
+                <Text style={styles.emptyText}>{t('volunteer_trips.empty.no_active')}</Text>
+                <Text style={styles.emptySubtext}>
+                  {pendingRequests.length > 0
+                    ? t('volunteer_trips.empty.no_active_hint_pending')
+                    : t('volunteer_trips.empty.no_active_hint_none')}
                 </Text>
-                <Text style={styles.statLabel}>{t('volunteer_trips.impact.trips_completed')}</Text>
               </View>
-              <View style={styles.statCard}>
-                <FontAwesome name="heart" size={28} color={volunteerColor} />
-                <Text style={styles.statLabel}>{t('volunteer_trips.impact.thank_you')}</Text>
+            )}
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>
+              <FontAwesome name="history" size={16} color="#666" /> {t('volunteer_trips.sections.past')}
+            </Text>
+
+            {pastTrips.length > 0 ? (
+              pastTrips.map((trip) => renderTripCard(trip, 'past'))
+            ) : (
+              <View style={styles.emptyState}>
+                <FontAwesome name="history" size={40} color="#ccc" />
+                <Text style={styles.emptyText}>{t('volunteer_trips.empty.no_past')}</Text>
+              </View>
+            )}
+          </View>
+
+          {pastTrips.filter((t) => t.status === 'COMPLETED').length > 0 && (
+            <View style={styles.statsSection}>
+              <Text style={styles.statsTitle}>{t('volunteer_trips.impact.title')}</Text>
+              <View style={styles.statsGrid}>
+                <View style={styles.statCard}>
+                  <Text style={[styles.statNumber, { color: volunteerColor }]}>
+                    {pastTrips.filter((t) => t.status === 'COMPLETED').length}
+                  </Text>
+                  <Text style={styles.statLabel}>{t('volunteer_trips.impact.trips_completed')}</Text>
+                </View>
+                <View style={styles.statCard}>
+                  <FontAwesome name="heart" size={28} color={volunteerColor} />
+                  <Text style={styles.statLabel}>{t('volunteer_trips.impact.thank_you')}</Text>
+                </View>
               </View>
             </View>
-          </View>
-        )}
-      </View>
-    </ScrollView>
+          )}
+        </View>
+      </ScrollView>
+
+      <ReviewModal
+        isVisible={reviewModalVisible}
+        onClose={() => setReviewModalVisible(false)}
+        onSubmit={handleReviewSubmit}
+        title="Review Traveler"
+      />
+    </View>
   );
 }
 

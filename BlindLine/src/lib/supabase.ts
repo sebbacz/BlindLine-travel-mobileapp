@@ -1,44 +1,73 @@
-import 'react-native-url-polyfill/auto';
-import { createClient } from '@supabase/supabase-js';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
-import { Database } from './database.types';
+// src/lib/supabase.ts
+import "react-native-url-polyfill/auto";
+import { createClient } from "@supabase/supabase-js";
+import { Platform } from "react-native";
+import Constants from "expo-constants";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Database } from "./database.types";
 
-const supabaseUrl = Constants.expoConfig?.extra?.supabaseUrl as string;
-const supabaseAnonKey = Constants.expoConfig?.extra?.supabaseAnonKey as string;
+// Read values injected by app.config.ts (extra: { supabaseUrl, supabaseAnonKey })
+const extra = Constants.expoConfig?.extra as any;
+
+const supabaseUrl = extra?.supabaseUrl as string | undefined;
+const supabaseAnonKey = extra?.supabaseAnonKey as string | undefined;
 
 if (!supabaseUrl || !supabaseAnonKey) {
+  // Helpful debug in case config isn't being injected
+  // eslint-disable-next-line no-console
+  console.log("Expo extra config:", extra);
+
   throw new Error(
-    'Missing Supabase configuration. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env.local'
+    "Missing Supabase configuration. Ensure app.config.ts sets extra.supabaseUrl and extra.supabaseAnonKey (from .env.local)."
   );
 }
 
-let secureStoreModule: typeof import('expo-secure-store') | null = null;
-try {
-  // SecureStore is optional in some dev client setups.
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  secureStoreModule = require('expo-secure-store');
-} catch {
-  secureStoreModule = null;
-}
+/**
+ * ✅ Storage adapter that works on:
+ * - Android/iOS: AsyncStorage
+ * - Web (browser): localStorage (only when window exists)
+ * - Web SSR (node): in-memory storage (prevents 'window is not defined')
+ */
+const createMemoryStorage = () => {
+  let store: Record<string, string> = {};
+  return {
+    getItem: async (key: string) => (key in store ? store[key] : null),
+    setItem: async (key: string, value: string) => {
+      store[key] = value;
+    },
+    removeItem: async (key: string) => {
+      delete store[key];
+    },
+  };
+};
 
-const secureStoreAdapter = secureStoreModule
-  ? {
-      getItem: (key: string) => secureStoreModule!.getItemAsync(key),
-      setItem: (key: string, value: string) => secureStoreModule!.setItemAsync(key, value),
-      removeItem: (key: string) => secureStoreModule!.deleteItemAsync(key),
-    }
-  : {
-      getItem: (key: string) => AsyncStorage.getItem(key),
-      setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
-      removeItem: (key: string) => AsyncStorage.removeItem(key),
-    };
+const isBrowser = typeof window !== "undefined";
+
+const webStorage = {
+  getItem: async (key: string) => (isBrowser ? window.localStorage.getItem(key) : null),
+  setItem: async (key: string, value: string) => {
+    if (isBrowser) window.localStorage.setItem(key, value);
+  },
+  removeItem: async (key: string) => {
+    if (isBrowser) window.localStorage.removeItem(key);
+  },
+};
+
+const nativeStorage = {
+  getItem: (key: string) => AsyncStorage.getItem(key),
+  setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
+  removeItem: (key: string) => AsyncStorage.removeItem(key),
+};
+
+const memoryStorage = createMemoryStorage();
+
+const storage = Platform.OS === "web" ? (isBrowser ? webStorage : memoryStorage) : nativeStorage;
 
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
-    storage: secureStoreAdapter,
-    autoRefreshToken: true,
+    storage,
     persistSession: true,
+    autoRefreshToken: true,
     detectSessionInUrl: false,
   },
 });
