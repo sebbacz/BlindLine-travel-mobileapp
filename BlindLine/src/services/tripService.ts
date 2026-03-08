@@ -372,7 +372,7 @@ export async function cancelVolunteerOffer(matchId: string): Promise<void> {
 }
 
 /**
- * Mark a trip as completed using the Supabase RPC
+ * Mark a trip as completed using the Supabase RPC .
  */
 export async function completeTrip(tripId: string): Promise<void> {
   // Use RPC if available, otherwise fallback to manual update
