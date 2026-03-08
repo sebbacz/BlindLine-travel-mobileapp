@@ -30,6 +30,7 @@ export interface TripWithMatch extends TripRequest {
     volunteer_email?: string;
     volunteer_phone?: string;
   };
+  has_review?: boolean;
 }
 
 export interface AvailableTripRequest extends TripRequest {
@@ -62,8 +63,6 @@ export async function createTripRequest(data: {
 
   if (error) throw error;
 
-  // Auto-matching is handled by the DB trigger (trg_match_on_trip_insert)
-
   return trip;
 }
 
@@ -78,6 +77,7 @@ export async function getTravelerTrips(userId: string): Promise<TripWithMatch[]>
     .order('departure_time', { ascending: false });
 
   if (error) throw error;
+  if (!trips || trips.length === 0) return [];
 
   // Fetch matches for these trips
   const tripIds = trips.map(t => t.id);
@@ -93,12 +93,23 @@ export async function getTravelerTrips(userId: string): Promise<TripWithMatch[]>
     .select('id, email, phone')
     .in('id', volunteerIds);
 
+  // Get reviews by traveler
+  const { data: reviews } = await supabase
+    .from('reviews')
+    .select('trip_request_id')
+    .eq('reviewer_user_id', userId)
+    .in('trip_request_id', tripIds);
+
   // Combine data
   return trips.map(trip => {
-    const match = matches?.find(m => m.trip_request_id === trip.id);
+    const match = matches?.find(m => m.trip_request_id === trip.id && m.status !== 'CANCELED')
+                 || matches?.find(m => m.trip_request_id === trip.id);
     const volunteer = match ? volunteers?.find(v => v.id === match.volunteer_id) : null;
+    const hasReview = reviews?.some(r => r.trip_request_id === trip.id) || false;
+
     return {
       ...trip,
+      has_review: hasReview,
       match: match ? {
         ...match,
         volunteer_email: volunteer?.email || undefined,
@@ -264,8 +275,10 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
     .select('*')
     .in('id', tripIds);
 
+  if (!trips) return [];
+
   // Get traveler info
-  const travelerIds = trips?.map(t => t.vip_user_id) || [];
+  const travelerIds = trips.map(t => t.vip_user_id);
   const { data: travelers } = await supabase
     .from('users')
     .select('id, email, phone')
@@ -275,27 +288,33 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
     .select('user_id, mobility_aids, preferences')
     .in('user_id', travelerIds);
 
+  // Get reviews by volunteer
+  const { data: reviews } = await supabase
+    .from('reviews')
+    .select('trip_request_id')
+    .eq('reviewer_user_id', volunteerId)
+    .in('trip_request_id', tripIds);
+
   return matches
     .map(match => {
-      const trip = trips?.find(t => t.id === match.trip_request_id);
-      // Skip matches where the trip couldn't be loaded (e.g. RLS restriction)
+      const trip = trips.find(t => t.id === match.trip_request_id);
       if (!trip) return null;
 
       const traveler = travelers?.find(u => u.id === trip.vip_user_id) ?? null;
       const travelerProfile = travelerProfiles?.find(p => p.user_id === trip.vip_user_id) ?? null;
+      const hasReview = reviews?.some(r => r.trip_request_id === trip.id) || false;
 
-      // Parse mobility_aids: could be a JSON string or already-parsed array
+      // Parse mobility_aids
       let mobilityAids: string[] | null = null;
       if (travelerProfile?.mobility_aids) {
         const raw = travelerProfile.mobility_aids;
-        if (Array.isArray(raw)) {
-          mobilityAids = raw;
-        } else if (typeof raw === 'string') {
+        if (Array.isArray(raw)) mobilityAids = raw;
+        else if (typeof raw === 'string') {
           try { mobilityAids = JSON.parse(raw); } catch { mobilityAids = null; }
         }
       }
 
-      // Parse preferences: could be a JSON string or already-parsed object
+      // Parse preferences
       let preferences: Record<string, unknown> | null = null;
       if (travelerProfile?.preferences) {
         const raw = travelerProfile.preferences;
@@ -312,9 +331,8 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
         traveler_phone: traveler?.phone || undefined,
         traveler_mobility_aids: mobilityAids,
         traveler_preferences: preferences,
-        match: {
-          ...match,
-        },
+        has_review: hasReview,
+        match: { ...match },
       };
     })
     .filter((t) => t !== null) as TripWithMatch[];
@@ -324,7 +342,6 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
  * Volunteer cancels their offer to help
  */
 export async function cancelVolunteerOffer(matchId: string): Promise<void> {
-  // Get the match to find the trip
   const { data: match, error: matchError } = await supabase
     .from('matches')
     .select('trip_request_id')
@@ -333,7 +350,6 @@ export async function cancelVolunteerOffer(matchId: string): Promise<void> {
 
   if (matchError) throw matchError;
 
-  // Update match status
   const { error: updateError } = await supabase
     .from('matches')
     .update({ status: 'CANCELED' as MatchStatus })
@@ -341,14 +357,12 @@ export async function cancelVolunteerOffer(matchId: string): Promise<void> {
 
   if (updateError) throw updateError;
 
-  // Check if there are other active matches for this trip
   const { data: otherMatches } = await supabase
     .from('matches')
     .select('id')
     .eq('trip_request_id', match.trip_request_id)
     .eq('status', 'ACTIVE');
 
-  // If no other active matches, set trip back to pending
   if (!otherMatches || otherMatches.length === 0) {
     await supabase
       .from('trip_request')
@@ -358,30 +372,34 @@ export async function cancelVolunteerOffer(matchId: string): Promise<void> {
 }
 
 /**
- * Mark a trip as completed
+ * Mark a trip as completed using the Supabase RPC
  */
 export async function completeTrip(tripId: string): Promise<void> {
-  const { error: tripError } = await supabase
-    .from('trip_request')
-    .update({ status: 'COMPLETED' as TripStatus })
-    .eq('id', tripId);
+  // Use RPC if available, otherwise fallback to manual update
+  const { error } = await supabase.rpc('complete_trip', {
+    p_trip_id: tripId,
+  });
 
-  if (tripError) throw tripError;
+  if (error) {
+    console.warn('RPC complete_trip failed, trying manual update:', error.message);
+    // Manual fallback
+    const { error: tripError } = await supabase
+      .from('trip_request')
+      .update({ status: 'COMPLETED' as TripStatus })
+      .eq('id', tripId);
 
-  // Update match status
-  await supabase
-    .from('matches')
-    .update({ status: 'COMPLETED' as MatchStatus })
-    .eq('trip_request_id', tripId)
-    .eq('status', 'ACTIVE');
+    if (tripError) throw tripError;
+
+    await supabase
+      .from('matches')
+      .update({ status: 'COMPLETED' as MatchStatus })
+      .eq('trip_request_id', tripId)
+      .eq('status', 'ACTIVE');
+  }
 }
 
 // ==================== MATCH ACCEPT / DECLINE ====================
 
-/**
- * Volunteer accepts a pending match (calls server-side RPC).
- * Sets the trip_request status to MATCHED.
- */
 export async function acceptMatch(matchId: string): Promise<void> {
   const { error } = await supabase.rpc('volunteer_accept_match', {
     p_match_id: matchId,
@@ -389,10 +407,6 @@ export async function acceptMatch(matchId: string): Promise<void> {
   if (error) throw error;
 }
 
-/**
- * Volunteer declines a pending match (calls server-side RPC).
- * Cancels the match; trip stays PENDING for re-matching.
- */
 export async function declineMatch(matchId: string): Promise<void> {
   const { error } = await supabase.rpc('volunteer_decline_match', {
     p_match_id: matchId,
@@ -431,36 +445,6 @@ export async function getVolunteerAvailability(volunteerId: string): Promise<boo
   return data?.is_available ?? false;
 }
 
-/**
- * Get available trips only from available volunteers
- */
-export async function getAvailableTripRequestsFromAvailableVolunteers(): Promise<AvailableTripRequest[]> {
-  const { data: trips, error } = await supabase
-    .from('trip_request')
-    .select('*')
-    .eq('status', 'PENDING')
-    .gte('departure_time', new Date().toISOString())
-    .order('departure_time', { ascending: true });
-
-  if (error) throw error;
-
-  // Get traveler info
-  const travelerIds = trips.map(t => t.vip_user_id);
-  const { data: travelers } = await supabase
-    .from('users')
-    .select('id, email, phone')
-    .in('id', travelerIds);
-
-  return trips.map(trip => {
-    const traveler = travelers?.find(t => t.id === trip.vip_user_id);
-    return {
-      ...trip,
-      traveler_email: traveler?.email || 'Unknown',
-      traveler_phone: traveler?.phone || null,
-    };
-  });
-}
-
 // ==================== REAL-TIME SUBSCRIPTIONS ====================
 
 /**
@@ -470,7 +454,7 @@ export function subscribeToTripRequests(
   callback: (trip: TripRequest) => void
 ): () => void {
   const subscription = supabase
-    .channel('trip_request')
+    .channel('trip_request_insert')
     .on(
       'postgres_changes',
       {
@@ -490,29 +474,75 @@ export function subscribeToTripRequests(
 }
 
 /**
- * Subscribe to match updates for a specific trip (for travelers)
+ * Subscribe to trip updates for a specific user
  */
-export function subscribeToTripMatches(
-  tripId: string,
-  callback: (match: Match) => void
-): () => void {
-  const subscription = supabase
-    .channel(`matches:${tripId}`)
+export function subscribeToUserTrips(userId: string, callback: () => void) {
+  return supabase
+    .channel(`user_trips:${userId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'trip_request',
+        filter: `vip_user_id=eq.${userId}`,
+      },
+      () => callback()
+    )
     .on(
       'postgres_changes',
       {
         event: '*',
         schema: 'public',
         table: 'matches',
-        filter: `trip_request_id=eq.${tripId}`,
+        filter: `vip_user_id=eq.${userId}`,
       },
-      (payload) => {
-        callback(payload.new as Match);
-      }
+      () => callback()
     )
     .subscribe();
+}
 
-  return () => {
-    subscription.unsubscribe();
-  };
+/**
+ * Subscribe to volunteer match updates
+ */
+export function subscribeToVolunteerMatches(volunteerId: string, callback: () => void) {
+  return supabase
+    .channel(`volunteer_matches:${volunteerId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'matches',
+        filter: `volunteer_id=eq.${volunteerId}`,
+      },
+      () => callback()
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'trip_request',
+      },
+      () => callback()
+    )
+    .subscribe();
+}
+
+/**
+ * Submit a review for a trip
+ */
+export async function submitReview(
+  tripId: string,
+  rating: number,
+  comment?: string | null
+): Promise<void> {
+  const { error } = await supabase.rpc('submit_review', {
+    p_trip_request_id: tripId,
+    p_rating: rating,
+    p_comment: comment ?? null,
+  });
+
+  if (error) throw error;
 }
