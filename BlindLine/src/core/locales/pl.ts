@@ -381,6 +381,12 @@ export const pl = {
         thank_you: "Dziękujemy!"
       }
     },
+    reviews: {
+      title_volunteer: "Oceń wolontariusza",
+      title_traveler: "Oceń podróżnego",
+      success_title: "Sukces",
+      success_msg: "Dziękujemy za opinię!"
+    },
     location_sharing: {
       screen_title: "Lokalizacja podróżnego",
       share_label: "Udostępnij moją lokalizację",

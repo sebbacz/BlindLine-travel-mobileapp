@@ -382,6 +382,12 @@ export const de = {
         thank_you: "Vielen Dank!"
       }
     },
+    reviews: {
+      title_volunteer: "Freiwilligen bewerten",
+      title_traveler: "Reisenden bewerten",
+      success_title: "Erfolg",
+      success_msg: "Danke für Ihre Bewertung!"
+    },
     location_sharing: {
       screen_title: "Reisender Standort",
       share_label: "Meinen Standort teilen",

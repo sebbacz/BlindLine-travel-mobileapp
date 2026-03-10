@@ -383,6 +383,12 @@ export const en = {
         thank_you: "Thank You!"
       }
     },
+    reviews: {
+      title_volunteer: "Review Volunteer",
+      title_traveler: "Review Traveler",
+      success_title: "Success",
+      success_msg: "Thank you for your review!"
+    },
     location_sharing: {
       screen_title: "Traveler Location",
       share_label: "Share My Location",

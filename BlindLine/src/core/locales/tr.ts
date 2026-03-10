@@ -379,6 +379,12 @@ export const tr = {
         thank_you: "Teşekkürler!"
       }
     },
+    reviews: {
+      title_volunteer: "Gönüllüyü Değerlendir",
+      title_traveler: "Yolcuyu Değerlendir",
+      success_title: "Başarılı",
+      success_msg: "Değerlendirmeniz için teşekkürler!"
+    },
     location_sharing: {
       screen_title: "Yolcu Konumu",
       share_label: "Konumumu Paylaş",

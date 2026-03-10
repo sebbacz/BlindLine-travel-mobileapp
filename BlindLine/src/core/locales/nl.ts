@@ -379,6 +379,12 @@ export const nl = {
         thank_you: "Bedankt!"
       }
     },
+    reviews: {
+      title_volunteer: "Vrijwilliger beoordelen",
+      title_traveler: "Reiziger beoordelen",
+      success_title: "Succes",
+      success_msg: "Bedankt voor je beoordeling!"
+    },
     location_sharing: {
       screen_title: "Locatie reiziger",
       share_label: "Locatie delen",

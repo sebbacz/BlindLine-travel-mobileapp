@@ -81,7 +81,7 @@ export default function VolunteerTripsScreen() {
     if (!selectedTripId) return;
     try {
       await submitReview(selectedTripId, rating, comment);
-      Alert.alert('Success', 'Thank you for your review!');
+      Alert.alert(t('reviews.success_title'), t('reviews.success_msg'));
       loadMyTrips(); // Refresh to hide review button
     } catch (error) {
       throw error; // Let ReviewModal handle it
@@ -471,7 +471,7 @@ export default function VolunteerTripsScreen() {
               }}
             >
               <FontAwesome name="star" size={16} color="#fff" />
-              <Text style={styles.actionButtonText}>Review Traveler</Text>
+              <Text style={styles.actionButtonText}>{t('reviews.title_traveler')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -581,7 +581,7 @@ export default function VolunteerTripsScreen() {
         isVisible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}
         onSubmit={handleReviewSubmit}
-        title="Review Traveler"
+        title={t('reviews.title_traveler')}
       />
     </View>
   );
