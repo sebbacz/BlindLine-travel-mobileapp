@@ -121,8 +121,8 @@ export default function MyTripsScreen() {
       try {
         const { latitude, longitude } = await getCurrentPosition();
         await upsertVipLocation(user.id, matchId, latitude, longitude);
-      } catch {
-        // silently ignore until backend RLS is ready
+      } catch (err) {
+        console.error('Location sharing error:', err);
       }
     };
 

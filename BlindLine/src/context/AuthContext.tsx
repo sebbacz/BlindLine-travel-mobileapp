@@ -73,7 +73,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Check for existing session on mount
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(({ data: { session }, error }) => {
+      if (error) {
+        // Stale/invalid refresh token — clear it and go to login
+        supabase.auth.signOut();
+        setIsLoading(false);
+        return;
+      }
       if (session) {
         fetchUserProfile(session.user.id).then((profile) => {
           setUser(profile);
