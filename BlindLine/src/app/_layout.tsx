@@ -101,17 +101,16 @@ function RootLayoutNav() {
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="request-trip" options={{ title: 'Request Trip' }} />
-        <Stack.Screen name="traveler-location" options={{ title: 'Traveler Location' }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="request-trip"
           options={{
             title: t('request_trip.header'),
             headerShown: true,
-            headerBackTitle: t('common.return')
+            headerBackTitle: t('common.return'),
           }}
         />
+        <Stack.Screen name="traveler-location" options={{ title: t('location_sharing.screen_title'), headerShown: true }} />
+        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>
   );

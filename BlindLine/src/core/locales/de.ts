@@ -382,6 +382,17 @@ export const de = {
         thank_you: "Vielen Dank!"
       }
     },
+    location_sharing: {
+      screen_title: "Reisender Standort",
+      share_label: "Meinen Standort teilen",
+      sharing_active: "Aktiv",
+      permission_denied_title: "Berechtigung verweigert",
+      permission_denied_msg: "Standortberechtigung ist erforderlich, um Ihren Standort zu teilen.",
+      waiting: "Warten auf den Standort des Reisenden...",
+      last_updated: "Zuletzt aktualisiert",
+      seconds_ago: "vor {{count}}s",
+      track_button: "Reisenden verfolgen"
+    },
     traveler_trips: {
       loading: "Ihre Reisen werden geladen...",
       plan_new_trip: "Neue Reise planen",

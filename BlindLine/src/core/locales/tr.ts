@@ -379,6 +379,17 @@ export const tr = {
         thank_you: "Teşekkürler!"
       }
     },
+    location_sharing: {
+      screen_title: "Yolcu Konumu",
+      share_label: "Konumumu Paylaş",
+      sharing_active: "Aktif",
+      permission_denied_title: "İzin Reddedildi",
+      permission_denied_msg: "Konumunuzu paylaşmak için konum izni gereklidir.",
+      waiting: "Yolcunun konumu bekleniyor...",
+      last_updated: "Son güncelleme",
+      seconds_ago: "{{count}}s önce",
+      track_button: "Yolcuyu Takip Et"
+    },
     traveler_trips: {
       loading: "Yolculuklarınız yükleniyor...",
       plan_new_trip: "Yeni Yolculuk Planla",

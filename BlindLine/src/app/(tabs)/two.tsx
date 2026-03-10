@@ -297,23 +297,6 @@ export default function MyTripsScreen() {
           </View>
         )}
 
-        {/* Cancel Button for upcoming trips */}
-        {isUpcoming && trip.status !== 'CANCELED' && (
-          <TouchableOpacity
-            style={styles.cancelButton}
-            onPress={() => handleCancelTrip(trip)}
-            disabled={isCanceling}
-          >
-            {isCanceling ? (
-              <ActivityIndicator color="#E53935" size="small" />
-            ) : (
-              <>
-                <FontAwesome name="times" size={14} color="#E53935" />
-                <Text style={styles.cancelButtonText}>{t('traveler_trips.actions.cancel_trip')}</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        )}
         {/* Action Buttons */}
         <View style={styles.cardActions}>
           {isUpcoming && trip.status !== 'CANCELED' && (
