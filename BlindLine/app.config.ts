@@ -18,6 +18,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'kdg.markgrave.blindline',
+    infoPlist: {
+      NSLocationWhenInUseUsageDescription:
+        'BlindLine needs your location to share it with your matched volunteer.',
+    },
   },
   android: {
     adaptiveIcon: {
@@ -26,13 +30,26 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     edgeToEdgeEnabled: true,
     package: 'kdg.markgrave.BlindLine',
+    permissions: [
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.ACCESS_COARSE_LOCATION',
+    ],
+    config: {
+      googleMaps: {
+        apiKey: process.env.GOOGLE_MAPS_API_KEY,
+      },
+    },
   },
   web: {
     bundler: 'metro',
     output: 'static',
     favicon: './assets/images/favicon.png',
   },
-  plugins: ['expo-router'],
+plugins: [
+  'expo-router',
+  'expo-secure-store',
+  'expo-location',
+],
   experiments: {
     typedRoutes: true,
   },

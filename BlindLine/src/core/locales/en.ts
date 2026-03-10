@@ -383,6 +383,23 @@ export const en = {
         thank_you: "Thank You!"
       }
     },
+    reviews: {
+      title_volunteer: "Review Volunteer",
+      title_traveler: "Review Traveler",
+      success_title: "Success",
+      success_msg: "Thank you for your review!"
+    },
+    location_sharing: {
+      screen_title: "Traveler Location",
+      share_label: "Share My Location",
+      sharing_active: "Active",
+      permission_denied_title: "Permission Denied",
+      permission_denied_msg: "Location permission is required to share your location.",
+      waiting: "Waiting for traveler's location...",
+      last_updated: "Last updated",
+      seconds_ago: "{{count}}s ago",
+      track_button: "Track Traveler"
+    },
     traveler_trips: {
       loading: "Loading your trips...",
       plan_new_trip: "Plan New Trip",

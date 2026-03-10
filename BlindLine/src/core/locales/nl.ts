@@ -379,6 +379,23 @@ export const nl = {
         thank_you: "Bedankt!"
       }
     },
+    reviews: {
+      title_volunteer: "Vrijwilliger beoordelen",
+      title_traveler: "Reiziger beoordelen",
+      success_title: "Succes",
+      success_msg: "Bedankt voor je beoordeling!"
+    },
+    location_sharing: {
+      screen_title: "Locatie reiziger",
+      share_label: "Locatie delen",
+      sharing_active: "Actief",
+      permission_denied_title: "Toestemming geweigerd",
+      permission_denied_msg: "Locatietoestemming is vereist om je locatie te delen.",
+      waiting: "Wachten op locatie van de reiziger...",
+      last_updated: "Laatste update",
+      seconds_ago: "{{count}}s geleden",
+      track_button: "Reiziger volgen"
+    },
     traveler_trips: {
       loading: "Je reizen laden...",
       plan_new_trip: "Nieuwe reis plannen",

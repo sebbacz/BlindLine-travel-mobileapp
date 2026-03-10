@@ -381,6 +381,23 @@ export const pl = {
         thank_you: "Dziękujemy!"
       }
     },
+    reviews: {
+      title_volunteer: "Oceń wolontariusza",
+      title_traveler: "Oceń podróżnego",
+      success_title: "Sukces",
+      success_msg: "Dziękujemy za opinię!"
+    },
+    location_sharing: {
+      screen_title: "Lokalizacja podróżnego",
+      share_label: "Udostępnij moją lokalizację",
+      sharing_active: "Aktywne",
+      permission_denied_title: "Odmowa dostępu",
+      permission_denied_msg: "Uprawnienie do lokalizacji jest wymagane do udostępnienia swojej lokalizacji.",
+      waiting: "Oczekiwanie na lokalizację podróżnego...",
+      last_updated: "Ostatnia aktualizacja",
+      seconds_ago: "{{count}}s temu",
+      track_button: "Śledź podróżnego"
+    },
     traveler_trips: {
       loading: "Ładowanie Twoich przejazdów...",
       plan_new_trip: "Zaplanuj nowy przejazd",

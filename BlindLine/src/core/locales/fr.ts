@@ -381,6 +381,23 @@ export const fr = {
         thank_you: "Merci !"
       }
     },
+    reviews: {
+      title_volunteer: "Évaluer le bénévole",
+      title_traveler: "Évaluer le voyageur",
+      success_title: "Succès",
+      success_msg: "Merci pour votre avis !"
+    },
+    location_sharing: {
+      screen_title: "Localisation du voyageur",
+      share_label: "Partager ma position",
+      sharing_active: "Actif",
+      permission_denied_title: "Permission refusée",
+      permission_denied_msg: "L'autorisation de localisation est requise pour partager votre position.",
+      waiting: "En attente de la position du voyageur...",
+      last_updated: "Dernière mise à jour",
+      seconds_ago: "il y a {{count}}s",
+      track_button: "Suivre le voyageur"
+    },
     traveler_trips: {
       loading: "Chargement de vos trajets...",
       plan_new_trip: "Planifier un nouveau trajet",

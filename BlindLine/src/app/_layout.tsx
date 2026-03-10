@@ -106,9 +106,11 @@ function RootLayoutNav() {
           options={{
             title: t('request_trip.header'),
             headerShown: true,
-            headerBackTitle: t('common.return')
+            headerBackTitle: t('common.return'),
           }}
         />
+        <Stack.Screen name="traveler-location" options={{ title: t('location_sharing.screen_title'), headerShown: true }} />
+        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>
   );

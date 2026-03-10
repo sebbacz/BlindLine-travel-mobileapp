@@ -81,7 +81,7 @@ export default function VolunteerTripsScreen() {
     if (!selectedTripId) return;
     try {
       await submitReview(selectedTripId, rating, comment);
-      Alert.alert('Success', 'Thank you for your review!');
+      Alert.alert(t('reviews.success_title'), t('reviews.success_msg'));
       loadMyTrips(); // Refresh to hide review button
     } catch (error) {
       throw error; // Let ReviewModal handle it
@@ -418,31 +418,47 @@ export default function VolunteerTripsScreen() {
         )}
 
         {isActive && (
-          <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.completeButton]}
-              onPress={() => handleCompleteTrip(trip)}
-              disabled={isProcessing}
-            >
-              {isProcessing ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <>
-                  <FontAwesome name="check" size={16} color="#fff" />
-                  <Text style={styles.actionButtonText}>{t('volunteer_trips.actions.complete')}</Text>
-                </>
-              )}
-            </TouchableOpacity>
+          <>
+            <View style={styles.actionButtons}>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.completeButton]}
+                onPress={() => handleCompleteTrip(trip)}
+                disabled={isProcessing}
+              >
+                {isProcessing ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <>
+                    <FontAwesome name="check" size={16} color="#fff" />
+                    <Text style={styles.actionButtonText}>{t('volunteer_trips.actions.complete')}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.actionButton, styles.cancelButton]}
-              onPress={() => handleCancelOffer(trip)}
-              disabled={isProcessing}
-            >
-              <FontAwesome name="times" size={16} color="#E53935" />
-              <Text style={[styles.actionButtonText, { color: '#E53935' }]}>{t('volunteer_trips.actions.cancel')}</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.cancelButton]}
+                onPress={() => handleCancelOffer(trip)}
+                disabled={isProcessing}
+              >
+                <FontAwesome name="times" size={16} color="#E53935" />
+                <Text style={[styles.actionButtonText, { color: '#E53935' }]}>{t('volunteer_trips.actions.cancel')}</Text>
+              </TouchableOpacity>
+            </View>
+
+            {trip.match && (
+              <TouchableOpacity
+                style={styles.trackButton}
+                onPress={() =>
+                  router.push(
+                    `/traveler-location?matchId=${trip.match!.id}&vipUserId=${trip.vip_user_id}`
+                  )
+                }
+              >
+                <FontAwesome name="map-marker" size={16} color="#3b82f6" />
+                <Text style={styles.trackButtonText}>{t('location_sharing.track_button')}</Text>
+              </TouchableOpacity>
+            )}
+          </>
         )}
 
         {isPast && (trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED') && !trip.has_review && (
@@ -455,7 +471,7 @@ export default function VolunteerTripsScreen() {
               }}
             >
               <FontAwesome name="star" size={16} color="#fff" />
-              <Text style={styles.actionButtonText}>Review Traveler</Text>
+              <Text style={styles.actionButtonText}>{t('reviews.title_traveler')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -565,7 +581,7 @@ export default function VolunteerTripsScreen() {
         isVisible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}
         onSubmit={handleReviewSubmit}
-        title="Review Traveler"
+        title={t('reviews.title_traveler')}
       />
     </View>
   );
@@ -794,6 +810,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#fff',
+  },
+  trackButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    marginTop: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#3b82f6',
+    gap: 6,
+  },
+  trackButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3b82f6',
   },
   emptyState: {
     alignItems: 'center',

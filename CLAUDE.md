@@ -40,14 +40,21 @@ Android native builds use Gradle from the repo root (`gradlew`/`gradlew.bat`).
   - Volunteers: Home (`volunteer-home`), My Volunteering (`volunteer-trips`), Profile (`profile`)
 - `(main)/` — unused route group (legacy `match-traveler` screen)
 - `/request-trip` — modal screen for travelers to create a new trip request
+- `/traveler-location` — full-screen map showing a VIP's live GPS position (for volunteers)
 
-The root layout (`src/app/_layout.tsx`) wraps the app in `AuthProvider` and handles auth-based routing: redirects to `/(auth)` (intro screen) when not authenticated, checks onboarding status for travelers, and redirects to `/(tabs)` when ready (via `useSegments` + `useRouter`).
+The root layout (`src/app/_layout.tsx`) wraps the app in `I18nextProvider` (outermost) and `AuthProvider`, handles auth-based routing: redirects to `/(auth)` (intro screen) when not authenticated, checks onboarding status for travelers, and redirects to `/(tabs)` when ready (via `useSegments` + `useRouter`).
 
 **State management:** React Context only. `src/context/AuthContext.tsx` manages user state with `signIn`, `signUp`, `signOut` methods.
 
 **User model:** `{ id, email, phone, userType, onboardingCompleted }`. Two user types: `'traveler'` (has `vip_profile` row) and `'volunteer'` (has `volunteer_profile` row). User type is determined at login by querying the `vip_profile` table — if a row exists the user is a traveler, otherwise a volunteer. `onboardingCompleted` is `true` for volunteers (always) and for travelers when `vip_profile.preferences` is non-null.
 
 **Theming:** Light/dark mode via `useColorScheme` hook and themed wrapper components in `src/components/Themed.tsx`. Color constants in `src/constants/Colors.ts`.
+
+**Internationalization (i18n):** Full multi-language support via `i18next` + `react-i18next` + `expo-localization`.
+- Config: `src/core/i18n.ts` — initializes i18next, detects device language via `expo-localization`, falls back to `'en'`
+- Translations: `src/core/languages.ts` — all UI strings for **English (`en`)** and **Dutch (`nl`)**
+- Usage in screens: `const { t } = useTranslation();` then `t('key.path')` — all screens use this pattern
+- Supported languages: `en`, `nl`. Adding a new language means adding a top-level key in `languages.ts`
 
 **Path aliases:** `@/` maps to `./src/` (configured in both `tsconfig.json` and `babel.config.js` via `module-resolver`).
 
@@ -67,7 +74,7 @@ The app uses Supabase for authentication and data storage.
 - `matches` — links trip_request to volunteer, `vip_user_id` (denormalized FK to auth.users — required to avoid RLS circular reference), matched_at timestamp, status enum (ACTIVE/CANCELED/COMPLETED)
 - `messages` — chat messages within a match (not yet implemented in UI)
 - `reviews` — post-trip ratings 1-5 between users (not yet implemented in UI)
-- `locations` — real-time GPS tracking within a match (not yet implemented in UI)
+- `locations` — real-time GPS tracking within a match. **Frontend implemented** (see Location Sharing section). Pending: backend RLS policies + real-time publication.
 
 **Volunteer Preferences Format** (`volunteer_profile.preferences` jsonb):
 ```json
@@ -91,7 +98,9 @@ The app uses Supabase for authentication and data storage.
 
 The `onAuthStateChange` listener then fires and calls `fetchUserProfile` to populate the user context. Navigation is handled automatically by the root layout's auth redirect — screens never call `router.replace` for auth transitions.
 
-**Environment config:** `BlindLine/app.config.ts` reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` from env vars and exposes them via `extra`. Credentials are stored in `BlindLine/.env.local` (gitignored).
+**Environment config:** `BlindLine/app.config.ts` reads env vars and exposes them via `extra`. Credentials are stored in `BlindLine/.env.local` (gitignored). Required vars:
+- `EXPO_PUBLIC_SUPABASE_URL` + `EXPO_PUBLIC_SUPABASE_ANON_KEY` — Supabase client
+- `GOOGLE_MAPS_API_KEY` — Android map tiles (passed to `react-native-maps` plugin at build time; not prefixed with `EXPO_PUBLIC_` as it's consumed by the native build, not JS)
 
 **RLS:** Row Level Security is enabled on all tables.
 
@@ -102,6 +111,7 @@ Summary:
 - `trip_request` — SELECT own trips (`vip_user_id`) OR trips where volunteer is matched (`id IN (SELECT trip_request_id FROM matches WHERE volunteer_id = auth.uid())`); INSERT/UPDATE own row
 - `matches` — SELECT own matches (`volunteer_id = auth.uid() OR vip_user_id = auth.uid()`); UPDATE for assigned volunteer only
 - `messages` — SELECT/INSERT for match participants, INSERT requires `sender_id = auth.uid()`
+- `locations` — INSERT: VIP only, for their own ACTIVE matches; SELECT: VIP (own rows) + matched volunteer (**policies pending implementation**)
 
 **Critical RLS pattern — no cross-table cycles:** `matches` and `trip_request` previously had a circular RLS dependency (each policy queried the other table, causing `42P17` infinite recursion). The fix was to denormalize `vip_user_id` onto the `matches` table. This allows `matches_select_own` to check traveler access via `vip_user_id = auth.uid()` directly, without querying `trip_request`. All policies that previously used `EXISTS (JOIN matches JOIN trip_request ...)` were rewritten to use `IN (SELECT ... FROM matches)` only, with no back-reference to `trip_request`. Never reintroduce a policy on `matches` that queries `trip_request`, or vice versa.
 
@@ -136,11 +146,11 @@ Volunteer tabs: Home | My Volunteering | Profile
 
 **Request Trip:** `/request-trip` — modal screen with departure/arrival station dropdowns (15 Belgian stations), date/time pickers. Creates a `trip_request` row with status PENDING. DB trigger auto-matches a volunteer.
 
-**My Trips (traveler):** `(tabs)/two` — upcoming vs past trips, status badges (PENDING/MATCHED/COMPLETED/CANCELED), volunteer contact info when matched, cancel button.
+**My Trips (traveler):** `(tabs)/two` — upcoming vs past trips, status badges (PENDING/MATCHED/COMPLETED/CANCELED), volunteer contact info when matched, cancel button. MATCHED upcoming trips also show a **"Share My Location" toggle** — when on, polls GPS every 10s and writes to the `locations` table.
 
 **My Volunteering (volunteer):** `(tabs)/volunteer-trips` — three sections:
 1. **Pending Requests** (orange, bell icon) — auto-matched trips awaiting accept/decline (match ACTIVE + trip PENDING). Shows Accept/Decline buttons.
-2. **Active Commitments** — accepted trips (match ACTIVE + trip MATCHED). Shows Complete/Cancel buttons.
+2. **Active Commitments** — accepted trips (match ACTIVE + trip MATCHED). Shows Complete/Cancel buttons and a **"Track Traveler" button** that opens `/traveler-location` with the match's live map.
 3. **Past Trips** — completed or canceled. Read-only with impact stats.
 
 Traveler info (email, phone, mobility aids, preferences) is displayed on each trip card using formatted labels.
@@ -156,6 +166,13 @@ All saved as structured jsonb to `volunteer_profile.preferences` (plain objects,
 **Onboarding:** `(onboarding)/` flow with `OnboardingProvider` context (`src/context/OnboardingContext.tsx`). Collects visual impairment (single-select), mobility aids (multi-select), assistance needs (multi-select), and language (single-select). Saves as jsonb to `vip_profile.preferences` and `vip_profile.mobility_aids`.
 
 ## Services Layer
+
+`src/services/locationService.ts` — GPS location sharing:
+- `requestLocationPermission()` — requests foreground location permission via `expo-location`
+- `getCurrentPosition()` — gets current GPS coords (balanced accuracy)
+- `upsertVipLocation(userId, matchId, lat, lng)` — inserts a row into `locations` table
+- `getLastKnownLocation(matchId, vipUserId)` — fetches most recent location row for a match
+- `subscribeToMatchLocation(matchId, vipUserId, callback)` — real-time Supabase channel subscription on `locations` INSERT events; returns unsubscribe fn
 
 `src/services/tripService.ts` — all trip/match/availability operations:
 
@@ -186,12 +203,27 @@ Volunteer browses PENDING trips on `volunteer-home` → "Offer to Help" → `off
 15 stations used across request-trip and volunteer profile:
 Brussels-Central, Brussels-Midi, Brussels-North, Antwerp-Central, Ghent-Sint-Pieters, Bruges, Leuven, Liège-Guillemins, Charleroi-South, Namur, Mechelen, Ostend, Hasselt, Mons, Kortrijk
 
+## Location Sharing
+
+**Packages:** `expo-location` (GPS), `react-native-maps` (MapView). Both require a native dev-client build — run `eas build --platform android --profile development` after adding them.
+
+**Traveler flow:** Toggle "Share My Location" on a MATCHED trip card in `(tabs)/two` → requests foreground permission → writes GPS to `locations` table every 10s via `setInterval`. Only one trip can share at a time. Interval cleared on unmount.
+
+**Volunteer flow:** Tap "Track Traveler" on an Active Commitment in `(tabs)/volunteer-trips` → opens `/traveler-location?matchId=...&vipUserId=...` → MapView with a blue marker at the VIP's last position + real-time Supabase subscription for live updates. Shows "Waiting for location..." until first row arrives.
+
+**Backend required:** The `locations` table needs RLS policies and real-time enabled before writes/subscriptions work:
+```sql
+ALTER TABLE locations ENABLE ROW LEVEL SECURITY;
+-- VIP INSERT: own user_id + ACTIVE match
+-- VIP/Volunteer SELECT: own rows or matched volunteer
+ALTER PUBLICATION supabase_realtime ADD TABLE locations;
+```
+
 ## Not Yet Implemented
 
 These tables exist in the schema but have no UI:
 - `messages` — chat between match participants (RLS policies are configured)
 - `reviews` — post-trip ratings
-- `locations` — real-time GPS tracking
 
 ## Known Issues
 
@@ -201,6 +233,7 @@ These tables exist in the schema but have no UI:
 
 - **Package:** `kdg.markgrave.BlindLine`
 - **Expo SDK:** 54, new architecture enabled, typed routes enabled
+- **Native packages requiring dev-client rebuild:** `react-native-maps`, `expo-location`
 - **TypeScript:** strict mode
 - **EAS project ID:** `a2e50de8-92e6-4fb3-8de3-8fdc44e3f414` (owner: `thelab`)
 - **URL scheme:** `blindline`

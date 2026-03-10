@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -6,6 +6,7 @@ import {
   RefreshControl,
   Alert,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -21,6 +22,11 @@ import {
   subscribeToUserTrips,
   TripWithMatch,
 } from '@/services/tripService';
+import {
+  requestLocationPermission,
+  getCurrentPosition,
+  upsertVipLocation,
+} from '@/services/locationService';
 import ReviewModal from '@/components/ReviewModal';
 
 export default function MyTripsScreen() {
@@ -36,6 +42,8 @@ export default function MyTripsScreen() {
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [sharingMatchId, setSharingMatchId] = useState<string | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadTrips = useCallback(async () => {
     if (!user) return;
@@ -72,7 +80,7 @@ export default function MyTripsScreen() {
     if (!selectedTripId) return;
     try {
       await submitReview(selectedTripId, rating, comment);
-      Alert.alert('Success', 'Thank you for your review!');
+      Alert.alert(t('reviews.success_title'), t('reviews.success_msg'));
       loadTrips(); // Refresh to hide review button
     } catch (error) {
       throw error;
@@ -104,6 +112,49 @@ export default function MyTripsScreen() {
         },
       ]
     );
+  };
+
+  // Stop sharing when the screen unmounts
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  const handleToggleSharing = async (matchId: string, enable: boolean) => {
+    if (!user) return;
+
+    if (!enable) {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      setSharingMatchId(null);
+      return;
+    }
+
+    const granted = await requestLocationPermission();
+    if (!granted) {
+      Alert.alert(
+        t('location_sharing.permission_denied_title'),
+        t('location_sharing.permission_denied_msg')
+      );
+      return;
+    }
+
+    // Stop any existing sharing
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    setSharingMatchId(matchId);
+
+    const share = async () => {
+      try {
+        const { latitude, longitude } = await getCurrentPosition();
+        await upsertVipLocation(user.id, matchId, latitude, longitude);
+      } catch (err) {
+        console.error('Location sharing error:', err);
+      }
+    };
+
+    // Share immediately, then every 10 seconds
+    share();
+    intervalRef.current = setInterval(share, 10000);
   };
 
   const formatDateTime = (dateString: string) => {
@@ -225,6 +276,27 @@ export default function MyTripsScreen() {
           </View>
         ) : null}
 
+        {/* Location Sharing — only for MATCHED upcoming trips */}
+        {isUpcoming && trip.status === 'MATCHED' && trip.match && (
+          <View style={styles.locationRow}>
+            <View style={styles.locationLabelRow}>
+              <FontAwesome name="map-marker" size={14} color="#3b82f6" />
+              <Text style={styles.locationLabel}>{t('location_sharing.share_label')}</Text>
+              {sharingMatchId === trip.match.id && (
+                <View style={styles.activeIndicator}>
+                  <Text style={styles.activeText}>{t('location_sharing.sharing_active')}</Text>
+                </View>
+              )}
+            </View>
+            <Switch
+              value={sharingMatchId === trip.match.id}
+              onValueChange={(val) => handleToggleSharing(trip.match!.id, val)}
+              trackColor={{ false: '#d1d5db', true: '#93c5fd' }}
+              thumbColor={sharingMatchId === trip.match.id ? '#3b82f6' : '#9ca3af'}
+            />
+          </View>
+        )}
+
         {/* Action Buttons */}
         <View style={styles.cardActions}>
           {isUpcoming && trip.status !== 'CANCELED' && (
@@ -253,7 +325,7 @@ export default function MyTripsScreen() {
               }}
             >
               <FontAwesome name="star" size={14} color="#fff" />
-              <Text style={styles.reviewButtonText}>Review Volunteer</Text>
+              <Text style={styles.reviewButtonText}>{t('reviews.title_volunteer')}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -335,7 +407,7 @@ export default function MyTripsScreen() {
         isVisible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}
         onSubmit={handleReviewSubmit}
-        title="Review Volunteer"
+        title={t('reviews.title_volunteer')}
       />
     </View>
   );
@@ -538,5 +610,37 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     opacity: 0.4,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128, 128, 128, 0.1)',
+  },
+  locationLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  locationLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#3b82f6',
+  },
+  activeIndicator: {
+    backgroundColor: '#dcfce7',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginLeft: 6,
+  },
+  activeText: {
+    fontSize: 11,
+    color: '#16a34a',
+    fontWeight: '600',
   },
 });
