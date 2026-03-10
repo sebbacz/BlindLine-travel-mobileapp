@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -13,8 +13,10 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { Link } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 export default function RegisterScreen() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
@@ -31,26 +33,26 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!userType) {
-      setError('Please select a user type.');
+      setError(t('register.error_user_type'));
       return;
     }
     if (!email || !password) {
-      setError('Please fill in all required fields.');
+      setError(t('register.error_required'));
       return;
     }
     if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError(t('register.error_password_match'));
       return;
     }
     if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+      setError(t('register.error_password_length'));
       return;
     }
     setError(null);
     try {
       await signUp({ email, password, phone, userType });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Registration failed';
+      const message = err instanceof Error ? err.message : t('register.error_failed');
       setError(message);
     }
   };
@@ -75,7 +77,7 @@ export default function RegisterScreen() {
             <Link href="/(auth)/login" asChild>
               <TouchableOpacity
                 style={styles.backButton}
-                accessibilityLabel="Go back to login"
+                accessibilityLabel={t('register.back_to_login')}
               >
                 <FontAwesome name="arrow-left" size={20} color={textColor} />
               </TouchableOpacity>
@@ -92,13 +94,13 @@ export default function RegisterScreen() {
                 accessibilityLabel="BlindLine train logo"
               />
             </View>
-            <Text style={styles.formTitle}>Create Account</Text>
-            <Text style={styles.formSubtitle}>Join the BlindLine community</Text>
+            <Text style={styles.formTitle}>{t('register.title')}</Text>
+            <Text style={styles.formSubtitle}>{t('register.subtitle')}</Text>
           </View>
 
           {/* User Type Selection */}
           <View style={styles.userTypeSection}>
-            <Text style={styles.inputLabel}>I am registering as:</Text>
+            <Text style={styles.inputLabel}>{t('register.user_type_label')}</Text>
             <View style={styles.userTypeButtons}>
               <TouchableOpacity
                 style={[
@@ -108,7 +110,7 @@ export default function RegisterScreen() {
                 onPress={() => setUserType('traveler')}
                 accessibilityRole="button"
                 accessibilityState={{ selected: userType === 'traveler' }}
-                accessibilityLabel="Register as a traveler who needs assistance"
+                accessibilityLabel={t('register.traveler_accessibility')}
               >
                 <FontAwesome
                   name="eye-slash"
@@ -121,9 +123,9 @@ export default function RegisterScreen() {
                     userType === 'traveler' && { color: tintColor, fontWeight: '600' },
                   ]}
                 >
-                  Traveler
+                  {t('profile.user_type.traveler')}
                 </Text>
-                <Text style={styles.userTypeSubtext}>I need assistance</Text>
+                <Text style={styles.userTypeSubtext}>{t('register.traveler_subtext')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -134,7 +136,7 @@ export default function RegisterScreen() {
                 onPress={() => setUserType('volunteer')}
                 accessibilityRole="button"
                 accessibilityState={{ selected: userType === 'volunteer' }}
-                accessibilityLabel="Register as a volunteer to help travelers"
+                accessibilityLabel={t('register.volunteer_accessibility')}
               >
                 <FontAwesome
                   name="heart"
@@ -147,9 +149,9 @@ export default function RegisterScreen() {
                     userType === 'volunteer' && { color: '#4CAF50', fontWeight: '600' },
                   ]}
                 >
-                  Volunteer
+                  {t('profile.user_type.volunteer')}
                 </Text>
-                <Text style={styles.userTypeSubtext}>I want to help</Text>
+                <Text style={styles.userTypeSubtext}>{t('register.volunteer_subtext')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -158,49 +160,49 @@ export default function RegisterScreen() {
           <View style={styles.formSection}>
             {/* Email Input */}
             <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Email</Text>
+              <Text style={styles.inputLabel}>{t('profile.fields.email')}</Text>
               <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="envelope" size={16} color="#999" style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: textColor }]}
-                  placeholder="Enter your email"
+                  placeholder={t('login.emailPlaceholder')}
                   placeholderTextColor="#999"
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoComplete="email"
                   value={email}
                   onChangeText={setEmail}
-                  accessibilityLabel="Email input field"
+                  accessibilityLabel={t('profile.fields.email')}
                 />
               </View>
             </View>
 
             {/* Phone Input */}
             <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Phone Number</Text>
+              <Text style={styles.inputLabel}>{t('profile.fields.phone')}</Text>
               <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="phone" size={18} color="#999" style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: textColor }]}
-                  placeholder="+32 XXX XX XX XX"
+                  placeholder={t('profile.fields.placeholder_phone')}
                   placeholderTextColor="#999"
                   keyboardType="phone-pad"
                   autoComplete="tel"
                   value={phone}
                   onChangeText={setPhone}
-                  accessibilityLabel="Phone number input field"
+                  accessibilityLabel={t('profile.fields.phone')}
                 />
               </View>
             </View>
 
             {/* Password Input */}
             <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Password</Text>
+              <Text style={styles.inputLabel}>{t('login.passwordLabel')}</Text>
               <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="lock" size={18} color="#999" style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: textColor }]}
-                  placeholder="Create a password"
+                  placeholder={t('login.passwordPlaceholder')}
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
@@ -210,11 +212,11 @@ export default function RegisterScreen() {
                   textContentType="newPassword"
                   value={password}
                   onChangeText={setPassword}
-                  accessibilityLabel="Password input field"
+                  accessibilityLabel={t('login.passwordLabel')}
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
-                  accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  accessibilityLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   style={styles.eyeButton}
                 >
                   <FontAwesome
@@ -228,12 +230,12 @@ export default function RegisterScreen() {
 
             {/* Confirm Password Input */}
             <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Confirm Password</Text>
+              <Text style={styles.inputLabel}>{t('register.confirm_password')}</Text>
               <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
                 <FontAwesome name="lock" size={18} color="#999" style={styles.inputIcon} />
                 <TextInput
                   style={[styles.input, { color: textColor }]}
-                  placeholder="Confirm your password"
+                  placeholder={t('register.confirm_password_placeholder')}
                   placeholderTextColor="#999"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
@@ -243,7 +245,7 @@ export default function RegisterScreen() {
                   textContentType="newPassword"
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
-                  accessibilityLabel="Confirm password input field"
+                  accessibilityLabel={t('register.confirm_password')}
                 />
               </View>
             </View>
@@ -256,10 +258,10 @@ export default function RegisterScreen() {
             {/* Terms and Conditions */}
             <View style={styles.termsContainer}>
               <Text style={styles.termsText}>
-                By registering, you agree to our{' '}
-                <Text style={[styles.termsLink, { color: tintColor }]}>Terms of Service</Text>
-                {' '}and{' '}
-                <Text style={[styles.termsLink, { color: tintColor }]}>Privacy Policy</Text>
+                {t('register.terms_prefix')}{' '}
+                <Text style={[styles.termsLink, { color: tintColor }]}>{t('register.terms_link')}</Text>
+                {' '}{t('register.terms_and')}{' '}
+                <Text style={[styles.termsLink, { color: tintColor }]}>{t('register.privacy_link')}</Text>
               </Text>
             </View>
 
@@ -272,22 +274,22 @@ export default function RegisterScreen() {
               onPress={handleRegister}
               disabled={isLoading || !userType}
               accessibilityRole="button"
-              accessibilityLabel="Create your account"
+              accessibilityLabel={t('register.button')}
             >
               {isLoading ? (
-                <Text style={styles.registerButtonText}>Creating Account...</Text>
+                <Text style={styles.registerButtonText}>{t('register.button_loading')}</Text>
               ) : (
-                <Text style={styles.registerButtonText}>Create Account</Text>
+                <Text style={styles.registerButtonText}>{t('register.button')}</Text>
               )}
             </TouchableOpacity>
           </View>
 
           {/* Login Link */}
           <View style={styles.loginSection}>
-            <Text style={styles.loginText}>Already have an account? </Text>
+            <Text style={styles.loginText}>{t('login.noAccount')} </Text>
             <Link href="/(auth)/login" asChild>
-              <TouchableOpacity accessibilityLabel="Sign in to existing account">
-                <Text style={[styles.loginLink, { color: tintColor }]}>Sign In</Text>
+              <TouchableOpacity accessibilityLabel={t('login.signInButton')}>
+                <Text style={[styles.loginLink, { color: tintColor }]}>{t('login.signInButton')}</Text>
               </TouchableOpacity>
             </Link>
           </View>

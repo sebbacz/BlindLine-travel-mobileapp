@@ -13,11 +13,13 @@ import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useAuth } from '@/context/AuthContext';
-import { router } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   getTravelerTrips,
   cancelTripRequest,
+  submitReview,
+  subscribeToUserTrips,
   TripWithMatch,
 } from '@/services/tripService';
 import {
@@ -25,17 +27,21 @@ import {
   getCurrentPosition,
   upsertVipLocation,
 } from '@/services/locationService';
+import ReviewModal from '@/components/ReviewModal';
 
 export default function MyTripsScreen() {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const { user } = useAuth();
+  const router = useRouter();
 
   const [trips, setTrips] = useState<TripWithMatch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
+  const [reviewModalVisible, setReviewModalVisible] = useState(false);
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [sharingMatchId, setSharingMatchId] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -56,10 +62,30 @@ export default function MyTripsScreen() {
     loadTrips();
   }, [loadTrips]);
 
+  // Real-time updates for VIP
+  useEffect(() => {
+    if (!user) return;
+    const subscription = subscribeToUserTrips(user.id, loadTrips);
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [user, loadTrips]);
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     loadTrips();
   }, [loadTrips]);
+
+  const handleReviewSubmit = async (rating: number, comment: string) => {
+    if (!selectedTripId) return;
+    try {
+      await submitReview(selectedTripId, rating, comment);
+      Alert.alert('Success', 'Thank you for your review!');
+      loadTrips(); // Refresh to hide review button
+    } catch (error) {
+      throw error;
+    }
+  };
 
   const handleCancelTrip = (trip: TripWithMatch) => {
     Alert.alert(
@@ -171,16 +197,17 @@ export default function MyTripsScreen() {
   // Separate upcoming and past trips
   const now = new Date();
   const upcomingTrips = trips.filter(
-    (t) => new Date(t.departure_time) >= now && t.status !== 'CANCELED'
+    (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELED' && t.match?.status !== 'COMPLETED' && new Date(t.departure_time) >= now
   );
   const pastTrips = trips.filter(
-    (t) => new Date(t.departure_time) < now || t.status === 'CANCELED' || t.status === 'COMPLETED'
+    (t) => t.status === 'COMPLETED' || t.status === 'CANCELED' || t.match?.status === 'COMPLETED' || new Date(t.departure_time) < now
   );
 
   const renderTripCard = (trip: TripWithMatch, isUpcoming: boolean) => {
     const { date, time } = formatDateTime(trip.departure_time);
     const statusColor = getStatusColor(trip.status);
     const isCanceling = cancelingId === trip.id;
+    const isActuallyCompleted = trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED';
 
     return (
       <View
@@ -287,6 +314,38 @@ export default function MyTripsScreen() {
             )}
           </TouchableOpacity>
         )}
+        {/* Action Buttons */}
+        <View style={styles.cardActions}>
+          {isUpcoming && trip.status !== 'CANCELED' && (
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={() => handleCancelTrip(trip)}
+              disabled={isCanceling}
+            >
+              {isCanceling ? (
+                <ActivityIndicator color="#E53935" size="small" />
+              ) : (
+                <>
+                  <FontAwesome name="times" size={14} color="#E53935" />
+                  <Text style={styles.cancelButtonText}>{t('traveler_trips.actions.cancel_trip')}</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+
+          {!isUpcoming && isActuallyCompleted && !trip.has_review && (
+            <TouchableOpacity
+              style={[styles.reviewButton, { backgroundColor: tintColor }]}
+              onPress={() => {
+                setSelectedTripId(trip.id);
+                setReviewModalVisible(true);
+              }}
+            >
+              <FontAwesome name="star" size={14} color="#fff" />
+              <Text style={styles.reviewButtonText}>Review Volunteer</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
     );
   };
@@ -307,58 +366,67 @@ export default function MyTripsScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.scrollView}
-      contentContainerStyle={styles.scrollContent}
-      accessible={true}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={tintColor}
-        />
-      }
-    >
-      <View style={styles.container}>
-        {/* New Trip Button */}
-        <TouchableOpacity
-          style={[styles.newTripButton, { backgroundColor: tintColor }]}
-          onPress={() => router.push('/request-trip')}
-          accessibilityRole="button"
-          accessibilityLabel={t('traveler_trips.plan_new_trip')}
-        >
-          <FontAwesome name="plus" size={18} color="#fff" />
-          <Text style={styles.newTripButtonText}>{t('traveler_trips.plan_new_trip')}</Text>
-        </TouchableOpacity>
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        accessible={true}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={tintColor}
+          />
+        }
+      >
+        <View style={styles.container}>
+          {/* New Trip Button */}
+          <TouchableOpacity
+            style={[styles.newTripButton, { backgroundColor: tintColor }]}
+            onPress={() => router.push('/request-trip')}
+            accessibilityRole="button"
+            accessibilityLabel={t('traveler_trips.plan_new_trip')}
+          >
+            <FontAwesome name="plus" size={18} color="#fff" />
+            <Text style={styles.newTripButtonText}>{t('traveler_trips.plan_new_trip')}</Text>
+          </TouchableOpacity>
 
-        {/* Upcoming Trips */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('traveler_trips.sections.upcoming')}</Text>
-          {upcomingTrips.length > 0 ? (
-            upcomingTrips.map(trip => renderTripCard(trip, true))
-          ) : (
-            <View style={styles.emptyState}>
-              <FontAwesome name="calendar-o" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>{t('traveler_trips.empty.no_upcoming')}</Text>
-              <Text style={styles.emptySubtext}>{t('traveler_trips.empty.no_upcoming_hint')}</Text>
-            </View>
-          )}
-        </View>
+          {/* Upcoming Trips */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t('traveler_trips.sections.upcoming')}</Text>
+            {upcomingTrips.length > 0 ? (
+              upcomingTrips.map(trip => renderTripCard(trip, true))
+            ) : (
+              <View style={styles.emptyState}>
+                <FontAwesome name="calendar-o" size={40} color="#ccc" />
+                <Text style={styles.emptyText}>{t('traveler_trips.empty.no_upcoming')}</Text>
+                <Text style={styles.emptySubtext}>{t('traveler_trips.empty.no_upcoming_hint')}</Text>
+              </View>
+            )}
+          </View>
 
-        {/* Past Trips */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('traveler_trips.sections.past')}</Text>
-          {pastTrips.length > 0 ? (
-            pastTrips.map(trip => renderTripCard(trip, false))
-          ) : (
-            <View style={styles.emptyState}>
-              <FontAwesome name="history" size={40} color="#ccc" />
-              <Text style={styles.emptyText}>{t('traveler_trips.empty.no_past')}</Text>
-            </View>
-          )}
+          {/* Past Trips */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t('traveler_trips.sections.past')}</Text>
+            {pastTrips.length > 0 ? (
+              pastTrips.map(trip => renderTripCard(trip, false))
+            ) : (
+              <View style={styles.emptyState}>
+                <FontAwesome name="history" size={40} color="#ccc" />
+                <Text style={styles.emptyText}>{t('traveler_trips.empty.no_past')}</Text>
+              </View>
+            )}
+          </View>
         </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+
+      <ReviewModal
+        isVisible={reviewModalVisible}
+        onClose={() => setReviewModalVisible(false)}
+        onSubmit={handleReviewSubmit}
+        title="Review Volunteer"
+      />
+    </View>
   );
 }
 
@@ -410,7 +478,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: 'rgba(128, 128, 128, 0.2)',
+    borderColor: 'rgba(128,128,128,0.2)',
   },
   tripHeader: {
     marginBottom: 12,
@@ -445,7 +513,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(128, 128, 128, 0.1)',
+    borderTopColor: 'rgba(128,128,128,0.1)',
   },
   tripDateTime: {
     flexDirection: 'row',
@@ -478,7 +546,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(128, 128, 128, 0.1)',
+    borderTopColor: 'rgba(128,128,128,0.1)',
   },
   volunteerAvatar: {
     width: 36,
@@ -510,18 +578,20 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(128, 128, 128, 0.1)',
+    borderTopColor: 'rgba(128,128,128,0.1)',
   },
   waitingText: {
     fontSize: 14,
     color: '#FF9800',
+  },
+  cardActions: {
+    marginTop: 12,
   },
   cancelButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    marginTop: 12,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E53935',
@@ -531,6 +601,19 @@ const styles = StyleSheet.create({
     color: '#E53935',
     fontSize: 14,
     fontWeight: '500',
+  },
+  reviewButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 8,
+    gap: 6,
+  },
+  reviewButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   emptyState: {
     alignItems: 'center',
