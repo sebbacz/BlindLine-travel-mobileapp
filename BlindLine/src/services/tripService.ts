@@ -102,8 +102,9 @@ export async function getTravelerTrips(userId: string): Promise<TripWithMatch[]>
 
   // Combine data
   return trips.map(trip => {
-    const match = matches?.find(m => m.trip_request_id === trip.id && m.status !== 'CANCELED')
-                 || matches?.find(m => m.trip_request_id === trip.id);
+    // Only show the match if it is ACTIVE or COMPLETED.
+    // Ignore CANCELED matches so the traveler sees "Waiting for volunteer" again.
+    const match = matches?.find(m => m.trip_request_id === trip.id && m.status !== 'CANCELED');
     const volunteer = match ? volunteers?.find(v => v.id === match.volunteer_id) : null;
     const hasReview = reviews?.some(r => r.trip_request_id === trip.id) || false;
 

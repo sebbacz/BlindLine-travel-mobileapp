@@ -160,7 +160,7 @@ export default function VolunteerTripsScreen() {
             setProcessingId(trip.id);
             try {
               await declineMatch(trip.match!.id);
-              setMyTrips((prev) => prev.filter((t) => t.id !== trip.id));
+              loadMyTrips(); // Reload instead of manual filter to ensure state sync
               Alert.alert(
                 t('volunteer_trips.alerts.decline_success_title'),
                 t('volunteer_trips.alerts.decline_success_msg')
@@ -192,7 +192,7 @@ export default function VolunteerTripsScreen() {
             setProcessingId(trip.id);
             try {
               await cancelVolunteerOffer(trip.match!.id);
-              setMyTrips((prev) => prev.filter((t) => t.id !== trip.id));
+              loadMyTrips();
               Alert.alert(
                 t('volunteer_trips.alerts.cancel_success_title'),
                 t('volunteer_trips.alerts.cancel_success_msg')
@@ -297,7 +297,7 @@ export default function VolunteerTripsScreen() {
     (t) => t.status === 'PENDING' && t.match?.status === 'ACTIVE'
   );
   const activeTrips = myTrips.filter(
-    (t) => t.status === 'MATCHED' && t.match?.status === 'ACTIVE'
+    (t) => (t.status === 'MATCHED' || t.status === 'PENDING') && t.match?.status === 'ACTIVE' && !pendingRequests.some(p => p.match?.id === t.match?.id)
   );
   const pastTrips = myTrips.filter(
     (t) => t.status === 'COMPLETED' || t.status === 'CANCELED' || t.match?.status === 'COMPLETED' || t.match?.status === 'CANCELED'
@@ -314,7 +314,7 @@ export default function VolunteerTripsScreen() {
 
     return (
       <View
-        key={trip.id}
+        key={trip.match?.id || trip.id}
         style={[
           styles.tripCard,
           isPending && { borderColor: pendingColor, borderWidth: 1.5 },
@@ -461,7 +461,7 @@ export default function VolunteerTripsScreen() {
           </>
         )}
 
-        {isPast && trip.status === 'COMPLETED' && !trip.has_review && (
+        {isPast && (trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED') && !trip.has_review && (
           <View style={styles.actionButtons}>
             <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: tintColor }]}
@@ -557,19 +557,19 @@ export default function VolunteerTripsScreen() {
             )}
           </View>
 
-          {pastTrips.filter((t) => t.status === 'COMPLETED').length > 0 && (
+          {pastTrips.filter((t) => t.status === 'COMPLETED' || t.match?.status === 'COMPLETED').length > 0 && (
             <View style={styles.statsSection}>
-              <Text style={styles.statsTitle}>{t('volunteer_trips.impact.title')}</Text>
-              <View style={styles.statsGrid}>
-                <View style={styles.statCard}>
-                  <Text style={[styles.statNumber, { color: volunteerColor }]}>
-                    {pastTrips.filter((t) => t.status === 'COMPLETED').length}
+              <Text style={statsStyles.statsTitle}>{t('volunteer_trips.impact.title')}</Text>
+              <View style={statsStyles.statsGrid}>
+                <View style={statsStyles.statCard}>
+                  <Text style={[statsStyles.statNumber, { color: volunteerColor }]}>
+                    {pastTrips.filter((t) => t.status === 'COMPLETED' || t.match?.status === 'COMPLETED').length}
                   </Text>
-                  <Text style={styles.statLabel}>{t('volunteer_trips.impact.trips_completed')}</Text>
+                  <Text style={statsStyles.statLabel}>{t('volunteer_trips.impact.trips_completed')}</Text>
                 </View>
-                <View style={styles.statCard}>
+                <View style={statsStyles.statCard}>
                   <FontAwesome name="heart" size={28} color={volunteerColor} />
-                  <Text style={styles.statLabel}>{t('volunteer_trips.impact.thank_you')}</Text>
+                  <Text style={statsStyles.statLabel}>{t('volunteer_trips.impact.thank_you')}</Text>
                 </View>
               </View>
             </View>
@@ -586,6 +586,35 @@ export default function VolunteerTripsScreen() {
     </View>
   );
 }
+
+const statsStyles = StyleSheet.create({
+  statsTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  statCard: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderRadius: 12,
+    backgroundColor: 'rgba(76, 175, 80, 0.1)',
+  },
+  statNumber: {
+    fontSize: 32,
+    fontWeight: 'bold',
+  },
+  statLabel: {
+    fontSize: 13,
+    opacity: 0.7,
+    marginTop: 4,
+  },
+});
 
 const styles = StyleSheet.create({
   scrollView: {
@@ -817,31 +846,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(128,128,128,0.2)',
     marginBottom: 20,
-  },
-  statsTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  statCard: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(76, 175, 80, 0.1)',
-  },
-  statNumber: {
-    fontSize: 32,
-    fontWeight: 'bold',
-  },
-  statLabel: {
-    fontSize: 13,
-    opacity: 0.7,
-    marginTop: 4,
   },
 });
