@@ -396,6 +396,12 @@ export const nl = {
       seconds_ago: "{{count}}s geleden",
       track_button: "Reiziger volgen"
     },
+    phone_call: {
+      call_volunteer: "Vrijwilliger bellen",
+      call_traveler: "Reiziger bellen",
+      no_phone_title: "Geen telefoonnummer",
+      no_phone_msg: "Deze gebruiker heeft geen telefoonnummer gedeeld."
+    },
     traveler_trips: {
       loading: "Je reizen laden...",
       plan_new_trip: "Nieuwe reis plannen",

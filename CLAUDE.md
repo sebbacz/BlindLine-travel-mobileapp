@@ -52,9 +52,11 @@ The root layout (`src/app/_layout.tsx`) wraps the app in `I18nextProvider` (oute
 
 **Internationalization (i18n):** Full multi-language support via `i18next` + `react-i18next` + `expo-localization`.
 - Config: `src/core/i18n.ts` — initializes i18next, detects device language via `expo-localization`, falls back to `'en'`
-- Translations: `src/core/languages.ts` — all UI strings for **English (`en`)** and **Dutch (`nl`)**
+- Translations: `src/core/languages.ts` — re-exports from per-language files in `src/core/locales/`
+- Locale files: `src/core/locales/{en,nl,fr,de,pl,tr}.ts` — one file per language
 - Usage in screens: `const { t } = useTranslation();` then `t('key.path')` — all screens use this pattern
-- Supported languages: `en`, `nl`. Adding a new language means adding a top-level key in `languages.ts`
+- Supported languages: `en`, `nl`, `fr`, `de`, `pl`, `tr`. Adding a new language means creating `src/core/locales/<code>.ts` and adding it to `languages.ts`
+- All translation keys must be added to **every** locale file — missing keys render as raw key strings (e.g. `location_sharing.track_button`)
 
 **Path aliases:** `@/` maps to `./src/` (configured in both `tsconfig.json` and `babel.config.js` via `module-resolver`).
 
@@ -74,7 +76,7 @@ The app uses Supabase for authentication and data storage.
 - `matches` — links trip_request to volunteer, `vip_user_id` (denormalized FK to auth.users — required to avoid RLS circular reference), matched_at timestamp, status enum (ACTIVE/CANCELED/COMPLETED)
 - `messages` — chat messages within a match (not yet implemented in UI)
 - `reviews` — post-trip ratings 1-5 between users (not yet implemented in UI)
-- `locations` — real-time GPS tracking within a match. **Frontend implemented** (see Location Sharing section). Pending: backend RLS policies + real-time publication.
+- `locations` — real-time GPS tracking within a match. Fully implemented (frontend + backend RLS + real-time). See Location Sharing section.
 
 **Volunteer Preferences Format** (`volunteer_profile.preferences` jsonb):
 ```json
@@ -111,7 +113,7 @@ Summary:
 - `trip_request` — SELECT own trips (`vip_user_id`) OR trips where volunteer is matched (`id IN (SELECT trip_request_id FROM matches WHERE volunteer_id = auth.uid())`); INSERT/UPDATE own row
 - `matches` — SELECT own matches (`volunteer_id = auth.uid() OR vip_user_id = auth.uid()`); UPDATE for assigned volunteer only
 - `messages` — SELECT/INSERT for match participants, INSERT requires `sender_id = auth.uid()`
-- `locations` — INSERT: VIP only, for their own ACTIVE matches; SELECT: VIP (own rows) + matched volunteer (**policies pending implementation**)
+- `locations` — INSERT: VIP only (`user_id = auth.uid()` + ACTIVE match exists); SELECT: VIP (own rows) OR matched volunteer (ACTIVE match). Table-level: `GRANT SELECT, INSERT ON locations TO authenticated` required (applied).
 
 **Critical RLS pattern — no cross-table cycles:** `matches` and `trip_request` previously had a circular RLS dependency (each policy queried the other table, causing `42P17` infinite recursion). The fix was to denormalize `vip_user_id` onto the `matches` table. This allows `matches_select_own` to check traveler access via `vip_user_id = auth.uid()` directly, without querying `trip_request`. All policies that previously used `EXISTS (JOIN matches JOIN trip_request ...)` were rewritten to use `IN (SELECT ... FROM matches)` only, with no back-reference to `trip_request`. Never reintroduce a policy on `matches` that queries `trip_request`, or vice versa.
 
@@ -146,22 +148,22 @@ Volunteer tabs: Home | My Volunteering | Profile
 
 **Request Trip:** `/request-trip` — modal screen with departure/arrival station dropdowns (15 Belgian stations), date/time pickers. Creates a `trip_request` row with status PENDING. DB trigger auto-matches a volunteer.
 
-**My Trips (traveler):** `(tabs)/two` — upcoming vs past trips, status badges (PENDING/MATCHED/COMPLETED/CANCELED), volunteer contact info when matched, cancel button. MATCHED upcoming trips also show a **"Share My Location" toggle** — when on, polls GPS every 10s and writes to the `locations` table.
+**My Trips (traveler):** `(tabs)/two` — upcoming vs past trips, status badges (PENDING/MATCHED/COMPLETED/CANCELED), volunteer contact info when matched, cancel button. MATCHED upcoming trips show a prominent green **"Call Volunteer"** button (opens native phone dialer via `Linking.openURL('tel:...')`), a **"Share My Location" toggle** — when on, polls GPS every 10s and writes to the `locations` table. Past completed trips show a **"Review Volunteer"** button (opens `ReviewModal`). Real-time updates via `subscribeToUserTrips`.
 
 **My Volunteering (volunteer):** `(tabs)/volunteer-trips` — three sections:
 1. **Pending Requests** (orange, bell icon) — auto-matched trips awaiting accept/decline (match ACTIVE + trip PENDING). Shows Accept/Decline buttons.
-2. **Active Commitments** — accepted trips (match ACTIVE + trip MATCHED). Shows Complete/Cancel buttons and a **"Track Traveler" button** that opens `/traveler-location` with the match's live map.
-3. **Past Trips** — completed or canceled. Read-only with impact stats.
+2. **Active Commitments** — accepted trips (match ACTIVE + trip MATCHED). Shows Complete/Cancel buttons, a **"Track Traveler" button** that opens `/traveler-location` with the match's live map, and a green **"Call Traveler"** button (opens native phone dialer via `Linking.openURL('tel:...')`).
+3. **Past Trips** — completed or canceled. Completed trips show a **"Review Traveler"** button (opens `ReviewModal`). Impact stats at bottom.
 
-Traveler info (email, phone, mobility aids, preferences) is displayed on each trip card using formatted labels.
+Traveler info (email, phone, mobility aids, preferences) is displayed on each trip card using formatted labels. Real-time updates via `subscribeToVolunteerMatches`.
 
 **Profile tab:** `(tabs)/profile` shows user avatar, email, user type badge. Email and phone are editable (saves to `users` table). For travelers, all onboarding preferences are displayed as interactive option cards and can be changed (saves to `vip_profile`). For volunteers:
-- Availability windows — structured day-of-week + time range picker (add/remove windows)
-- Preferred routes — from→to station pair picker using dropdown lists (15 Belgian stations)
-- Languages spoken — multi-select (Dutch, English, French)
-- Comfortable assisting with — multi-select (finding platform, boarding train, finding seat, station guidance, announcements)
-- Preferred contact method — single-select (in-app chat, phone, SMS)
-All saved as structured jsonb to `volunteer_profile.preferences` (plain objects, not JSON.stringify).
+- Availability windows — day-of-week chip selector + from/to inline time dropdowns (30-min increments); displayed as removable chips; saved as `[{ dow, start, end }]`
+- Preferred routes — from→to inline station dropdowns (15 Belgian stations); displayed as removable chips; saved as `[{ from, to }]`
+- Languages spoken — multi-select option cards (Dutch, English, French)
+- Comfortable assisting with — multi-select option cards (finding platform, boarding train, finding seat, station guidance, announcements)
+- Preferred contact method — single-select option cards (phone, SMS) — in-app chat removed
+  All saved as a plain object (not `JSON.stringify`) to `volunteer_profile.preferences` with keys: `active` (always `true`), `availability`, `preferred_routes`, `languages`, `assistance`, `contact`. Motivation and experience fields have been removed.
 
 **Onboarding:** `(onboarding)/` flow with `OnboardingProvider` context (`src/context/OnboardingContext.tsx`). Collects visual impairment (single-select), mobility aids (multi-select), assistance needs (multi-select), and language (single-select). Saves as jsonb to `vip_profile.preferences` and `vip_profile.mobility_aids`.
 
@@ -184,7 +186,9 @@ All saved as structured jsonb to `volunteer_profile.preferences` (plain objects,
 
 **Availability:** `setVolunteerAvailability`, `getVolunteerAvailability`
 
-**Real-time:** `subscribeToTripRequests` (INSERT events on `trip_request`), `subscribeToTripMatches` (all events on `matches` filtered by trip)
+**Real-time:** `subscribeToTripRequests` (INSERT events on `trip_request`), `subscribeToUserTrips(userId, cb)` (all changes to traveler's trips + matches), `subscribeToVolunteerMatches(volunteerId, cb)` (all changes to volunteer's matches + trips)
+
+**Reviews:** `submitReview(tripId, rating, comment)` — calls `submit_review` RPC
 
 ## Matching Flow
 
@@ -211,11 +215,23 @@ Brussels-Central, Brussels-Midi, Brussels-North, Antwerp-Central, Ghent-Sint-Pie
 
 **Volunteer flow:** Tap "Track Traveler" on an Active Commitment in `(tabs)/volunteer-trips` → opens `/traveler-location?matchId=...&vipUserId=...` → MapView with a blue marker at the VIP's last position + real-time Supabase subscription for live updates. Shows "Waiting for location..." until first row arrives.
 
-**Backend required:** The `locations` table needs RLS policies and real-time enabled before writes/subscriptions work:
+**Backend setup (already applied):**
 ```sql
 ALTER TABLE locations ENABLE ROW LEVEL SECURITY;
--- VIP INSERT: own user_id + ACTIVE match
--- VIP/Volunteer SELECT: own rows or matched volunteer
+
+CREATE POLICY "locations_insert_vip" ON locations FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid() AND EXISTS (
+    SELECT 1 FROM matches WHERE matches.id = match_id
+      AND matches.vip_user_id = auth.uid() AND matches.status = 'ACTIVE'));
+
+CREATE POLICY "locations_select_vip" ON locations FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+
+CREATE POLICY "locations_select_volunteer" ON locations FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM matches WHERE matches.id = match_id
+    AND matches.volunteer_id = auth.uid() AND matches.status = 'ACTIVE'));
+
+GRANT SELECT, INSERT ON locations TO authenticated;
 ALTER PUBLICATION supabase_realtime ADD TABLE locations;
 ```
 
@@ -223,7 +239,14 @@ ALTER PUBLICATION supabase_realtime ADD TABLE locations;
 
 These tables exist in the schema but have no UI:
 - `messages` — chat between match participants (RLS policies are configured)
-- `reviews` — post-trip ratings
+
+## Implemented Since Initial Setup
+
+- **Reviews** — `reviews` table has UI: `ReviewModal` component (`src/components/ReviewModal.tsx`), `submitReview` RPC call in `tripService.ts`. Shown on past completed trips for both traveler (review volunteer) and volunteer (review traveler). Requires `submit_review` Supabase RPC.
+- **Location sharing** — fully implemented end-to-end including backend RLS (see Location Sharing section).
+- **Auth token fix** — `AuthContext.getSession()` now handles stale refresh tokens by calling `signOut()` instead of crashing.
+- **Phone calling** — Both VIP and volunteer can call each other once a match is accepted (trip status MATCHED). Uses `Linking.openURL('tel:...')`. VIP sees a large green "Call Volunteer" button on matched trip cards in `(tabs)/two`; volunteer sees a "Call Traveler" button in Active Commitments in `(tabs)/volunteer-trips`. Falls back to an alert if no phone number is set. Translations under `phone_call.*` key in all 6 locales.
+- **Volunteer profile redesign** — Removed motivation and experience free-text fields. Availability and preferred routes replaced with structured inline pickers (day chips + time dropdowns / station dropdowns). Contact method no longer includes in-app chat (phone and SMS only). Save format corrected to plain objects matching the Supabase jsonb schema.
 
 ## Known Issues
 
@@ -233,7 +256,7 @@ These tables exist in the schema but have no UI:
 
 - **Package:** `kdg.markgrave.BlindLine`
 - **Expo SDK:** 54, new architecture enabled, typed routes enabled
-- **Native packages requiring dev-client rebuild:** `react-native-maps`, `expo-location`
+- **Native packages requiring dev-client rebuild:** `react-native-maps`, `expo-location`, `expo-localization`, `@react-native-community/datetimepicker` — all require `npx expo run:android` or an EAS dev build; app will crash on these screens in Expo Go
 - **TypeScript:** strict mode
 - **EAS project ID:** `a2e50de8-92e6-4fb3-8de3-8fdc44e3f414` (owner: `thelab`)
 - **URL scheme:** `blindline`
