@@ -396,6 +396,12 @@ export const tr = {
       seconds_ago: "{{count}}s önce",
       track_button: "Yolcuyu Takip Et"
     },
+    phone_call: {
+      call_volunteer: "Gönüllüyü Ara",
+      call_traveler: "Yolcuyu Ara",
+      no_phone_title: "Telefon Numarası Yok",
+      no_phone_msg: "Bu kullanıcı telefon numarasını paylaşmadı."
+    },
     traveler_trips: {
       loading: "Yolculuklarınız yükleniyor...",
       plan_new_trip: "Yeni Yolculuk Planla",

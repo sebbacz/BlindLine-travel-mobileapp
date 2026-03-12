@@ -398,6 +398,12 @@ export const pl = {
       seconds_ago: "{{count}}s temu",
       track_button: "Śledź podróżnego"
     },
+    phone_call: {
+      call_volunteer: "Zadzwoń do wolontariusza",
+      call_traveler: "Zadzwoń do podróżnego",
+      no_phone_title: "Brak numeru telefonu",
+      no_phone_msg: "Ten użytkownik nie udostępnił numeru telefonu."
+    },
     traveler_trips: {
       loading: "Ładowanie Twoich przejazdów...",
       plan_new_trip: "Zaplanuj nowy przejazd",

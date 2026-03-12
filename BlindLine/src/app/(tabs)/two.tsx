@@ -7,6 +7,7 @@ import {
   Alert,
   ActivityIndicator,
   Switch,
+  Linking,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -157,6 +158,14 @@ export default function MyTripsScreen() {
     intervalRef.current = setInterval(share, 10000);
   };
 
+  const handleCallVolunteer = (phone: string | undefined) => {
+    if (!phone) {
+      Alert.alert(t('phone_call.no_phone_title'), t('phone_call.no_phone_msg'));
+      return;
+    }
+    Linking.openURL(`tel:${phone}`);
+  };
+
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
     const dateOptions: Intl.DateTimeFormatOptions = {
@@ -275,6 +284,19 @@ export default function MyTripsScreen() {
             <Text style={styles.waitingText}>{t('traveler_trips.status.waiting')}</Text>
           </View>
         ) : null}
+
+        {/* Call Volunteer — prominent button for MATCHED upcoming trips */}
+        {isUpcoming && trip.status === 'MATCHED' && trip.match && (
+          <TouchableOpacity
+            style={styles.callButton}
+            onPress={() => handleCallVolunteer(trip.match?.volunteer_phone)}
+            accessibilityRole="button"
+            accessibilityLabel={t('phone_call.call_volunteer')}
+          >
+            <FontAwesome name="phone" size={20} color="#fff" />
+            <Text style={styles.callButtonText}>{t('phone_call.call_volunteer')}</Text>
+          </TouchableOpacity>
+        )}
 
         {/* Location Sharing — only for MATCHED upcoming trips */}
         {isUpcoming && trip.status === 'MATCHED' && trip.match && (
@@ -610,6 +632,21 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     opacity: 0.4,
+  },
+  callButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#22c55e',
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 12,
+    gap: 10,
+  },
+  callButtonText: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '700',
   },
   locationRow: {
     flexDirection: 'row',

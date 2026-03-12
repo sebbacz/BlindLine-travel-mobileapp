@@ -398,6 +398,12 @@ export const fr = {
       seconds_ago: "il y a {{count}}s",
       track_button: "Suivre le voyageur"
     },
+    phone_call: {
+      call_volunteer: "Appeler le bénévole",
+      call_traveler: "Appeler le voyageur",
+      no_phone_title: "Pas de numéro de téléphone",
+      no_phone_msg: "Cet utilisateur n'a pas partagé de numéro de téléphone."
+    },
     traveler_trips: {
       loading: "Chargement de vos trajets...",
       plan_new_trip: "Planifier un nouveau trajet",

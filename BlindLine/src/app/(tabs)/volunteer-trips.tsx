@@ -6,6 +6,7 @@ import {
   RefreshControl,
   Alert,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -240,6 +241,14 @@ export default function VolunteerTripsScreen() {
     );
   };
 
+  const handleCallTraveler = (phone: string | undefined) => {
+    if (!phone) {
+      Alert.alert(t('phone_call.no_phone_title'), t('phone_call.no_phone_msg'));
+      return;
+    }
+    Linking.openURL(`tel:${phone}`);
+  };
+
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
     const dateOptions: Intl.DateTimeFormatOptions = {
@@ -458,6 +467,14 @@ export default function VolunteerTripsScreen() {
                 <Text style={styles.trackButtonText}>{t('location_sharing.track_button')}</Text>
               </TouchableOpacity>
             )}
+
+            <TouchableOpacity
+              style={styles.callButton}
+              onPress={() => handleCallTraveler(trip.traveler_phone)}
+            >
+              <FontAwesome name="phone" size={16} color="#fff" />
+              <Text style={styles.callButtonText}>{t('phone_call.call_traveler')}</Text>
+            </TouchableOpacity>
           </>
         )}
 
@@ -826,6 +843,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#3b82f6',
+  },
+  callButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#22c55e',
+    paddingVertical: 12,
+    marginTop: 8,
+    borderRadius: 10,
+    gap: 6,
+  },
+  callButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#fff',
   },
   emptyState: {
     alignItems: 'center',

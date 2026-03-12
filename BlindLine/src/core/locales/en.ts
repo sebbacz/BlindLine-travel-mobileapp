@@ -400,6 +400,12 @@ export const en = {
       seconds_ago: "{{count}}s ago",
       track_button: "Track Traveler"
     },
+    phone_call: {
+      call_volunteer: "Call Volunteer",
+      call_traveler: "Call Traveler",
+      no_phone_title: "No Phone Number",
+      no_phone_msg: "This user hasn't shared a phone number."
+    },
     traveler_trips: {
       loading: "Loading your trips...",
       plan_new_trip: "Plan New Trip",

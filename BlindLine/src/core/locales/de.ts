@@ -399,6 +399,12 @@ export const de = {
       seconds_ago: "vor {{count}}s",
       track_button: "Reisenden verfolgen"
     },
+    phone_call: {
+      call_volunteer: "Freiwilligen anrufen",
+      call_traveler: "Reisenden anrufen",
+      no_phone_title: "Keine Telefonnummer",
+      no_phone_msg: "Dieser Nutzer hat keine Telefonnummer geteilt."
+    },
     traveler_trips: {
       loading: "Ihre Reisen werden geladen...",
       plan_new_trip: "Neue Reise planen",
