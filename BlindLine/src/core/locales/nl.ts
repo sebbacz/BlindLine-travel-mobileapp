@@ -421,14 +421,17 @@ export const nl = {
         traveled_with: "Gereisd met"
       },
       actions: {
-        cancel_trip: "Reis annuleren"
+        cancel_trip: "Reis annuleren",
+        new_trip: "Nieuwe reis"
       },
       alerts: {
         cancel_title: "Reis annuleren",
         cancel_msg: "Het je zeker dat je deze ritaanvraag wilt annuleren?",
         cancel_success_title: "Geannuleerd",
         cancel_success_msg: "Je reis is geannuleerd.",
-        error_cancel: "Annuleren mislukt"
+        error_cancel: "Annuleren mislukt",
+        no_match_title: "Geen match gevonden",
+        no_match_msg: "We konden de afgelopen 10 minuten geen vrijwilliger vinden voor je reis. Wil je een nieuwe reis aanvragen of deze aanvraag annuleren?"
       },
       empty: {
         no_upcoming: "Geen aankomende reizen",

@@ -425,14 +425,17 @@ export const en = {
         traveled_with: "Traveled with"
       },
       actions: {
-        cancel_trip: "Cancel Trip"
+        cancel_trip: "Cancel Trip",
+        new_trip: "New Trip"
       },
       alerts: {
         cancel_title: "Cancel Trip",
         cancel_msg: "Are you sure you want to cancel this trip request?",
         cancel_success_title: "Cancelled",
         cancel_success_msg: "Your trip has been cancelled.",
-        error_cancel: "Failed to cancel"
+        error_cancel: "Failed to cancel",
+        no_match_title: "No Match Found",
+        no_match_msg: "We couldn't find a volunteer for your trip in the last 10 minutes. Would you like to try requesting a new trip or cancel this request?"
       },
       empty: {
         no_upcoming: "No upcoming trips",

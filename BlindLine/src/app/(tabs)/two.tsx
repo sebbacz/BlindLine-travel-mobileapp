@@ -44,6 +44,7 @@ export default function MyTripsScreen() {
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [sharingMatchId, setSharingMatchId] = useState<string | null>(null);
+  const [notifiedTripIds, setNotifiedTripIds] = useState<Set<string>>(new Set());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadTrips = useCallback(async () => {
@@ -71,6 +72,61 @@ export default function MyTripsScreen() {
       subscription.unsubscribe();
     };
   }, [user, loadTrips]);
+
+  // Logic for no match found after 10 minutes
+  useEffect(() => {
+    const checkNoMatchFound = () => {
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+
+      const tripToNotify = trips.find(trip =>
+        trip.status === 'PENDING' &&
+        trip.created_at &&
+        new Date(trip.created_at) < tenMinutesAgo &&
+        !notifiedTripIds.has(trip.id)
+      );
+
+      if (tripToNotify) {
+        setNotifiedTripIds(prev => new Set(prev).add(tripToNotify.id));
+
+        Alert.alert(
+          t('traveler_trips.alerts.no_match_title'),
+          t('traveler_trips.alerts.no_match_msg'),
+          [
+            {
+              text: t('traveler_trips.actions.cancel_trip'),
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await cancelTripRequest(tripToNotify.id);
+                  loadTrips();
+                } catch (error) {
+                  Alert.alert('Error', t('traveler_trips.alerts.error_cancel'));
+                }
+              }
+            },
+            {
+              text: t('traveler_trips.actions.new_trip'),
+              onPress: async () => {
+                try {
+                  await cancelTripRequest(tripToNotify.id);
+                  loadTrips();
+                  router.push('/request-trip');
+                } catch (error) {
+                  router.push('/request-trip');
+                }
+              }
+            }
+          ],
+          { cancelable: false }
+        );
+      }
+    };
+
+    const interval = setInterval(checkNoMatchFound, 10000); // Check every 10 seconds
+    checkNoMatchFound();
+
+    return () => clearInterval(interval);
+  }, [trips, notifiedTripIds, t, loadTrips, router]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
