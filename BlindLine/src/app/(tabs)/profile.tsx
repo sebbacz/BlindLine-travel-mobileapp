@@ -24,7 +24,7 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
 });
 
 export default function ProfileScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const textColor = Colors[colorScheme ?? 'light'].text;
@@ -52,9 +52,11 @@ export default function ProfileScreen() {
   ], [t]);
 
   const LANGUAGE_OPTIONS = useMemo(() => [
-    { key: 'dutch', label: t('onboarding_language.options.dutch'), icon: 'comment' as const },
-    { key: 'english', label: t('onboarding_language.options.english'), icon: 'comment' as const },
-    { key: 'french', label: t('onboarding_language.options.french'), icon: 'comment' as const },
+    { key: 'nl', label: t('onboarding_language.options.dutch'), icon: 'comment' as const },
+    { key: 'en', label: t('onboarding_language.options.english'), icon: 'comment' as const },
+    { key: 'fr', label: t('onboarding_language.options.french'), icon: 'comment' as const },
+    { key: 'pl', label: t('onboarding_language.options.polish'), icon: 'comment' as const },
+    { key: 'tr', label: t('onboarding_language.options.turkish'), icon: 'comment' as const },
   ], [t]);
 
   const CONTACT_OPTIONS = useMemo(() => [
@@ -246,6 +248,13 @@ export default function ProfileScreen() {
     if (!user) return;
     setIsSavingPrefs(true);
     try {
+      const { error: userError } = await supabase
+        .from('users')
+        .update({ preferred_language: language === 'skip' ? null : language })
+        .eq('id', user.id);
+
+      if (userError) throw userError;
+
       const preferences = JSON.stringify({
         visual_impairment: visualImpairment,
         assistance_needs: assistanceNeeds,
@@ -259,6 +268,10 @@ export default function ProfileScreen() {
         .eq('user_id', user.id);
 
       if (error) throw error;
+
+      if (language && language !== 'skip') {
+        i18n.changeLanguage(language);
+      }
 
       setOrigPrefs({ visualImpairment, mobilityAids, assistanceNeeds, language });
       setPrefsChanged(false);

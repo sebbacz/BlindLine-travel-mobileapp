@@ -144,6 +144,8 @@ export const fr = {
       error_password_match: "Les mots de passe ne correspondent pas.",
       error_password_length: "Le mot de passe doit comporter au moins 6 caractères.",
       error_failed: "Échec de l'inscription",
+      success_title: "Compte créé",
+      success_msg: "Votre compte a été créé avec succès !",
       terms_prefix: "En vous inscrivant, vous acceptez nos",
       terms_link: "Conditions d'utilisation",
       terms_and: "et notre",

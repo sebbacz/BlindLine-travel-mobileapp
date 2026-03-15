@@ -42,7 +42,7 @@ export default function MyTripsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
-  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [selectedTrip, setSelectedTrip] = useState<TripWithMatch | null>(null);
   const [sharingMatchId, setSharingMatchId] = useState<string | null>(null);
   const [notifiedTripIds, setNotifiedTripIds] = useState<Set<string>>(new Set());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -134,11 +134,21 @@ export default function MyTripsScreen() {
   }, [loadTrips]);
 
   const handleReviewSubmit = async (rating: number, comment: string) => {
-    if (!selectedTripId) return;
+    if (!selectedTrip) return;
     try {
-      await submitReview(selectedTripId, rating, comment);
+      await submitReview(selectedTrip.id, rating, comment);
       Alert.alert(t('reviews.success_title'), t('reviews.success_msg'));
-      loadTrips(); // Refresh to hide review button
+
+      // Optimistically update the UI before refreshing
+      setTrips(currentTrips =>
+        currentTrips.map(trip =>
+          trip.id === selectedTrip.id
+            ? { ...trip, has_review: true, review: { rating, comment } }
+            : trip
+        )
+      );
+
+      loadTrips();
     } catch (error) {
       throw error;
     }
@@ -366,12 +376,23 @@ export default function MyTripsScreen() {
                 </View>
               )}
             </View>
-            <Switch
-              value={sharingMatchId === trip.match.id}
-              onValueChange={(val) => handleToggleSharing(trip.match!.id, val)}
-              trackColor={{ false: '#d1d5db', true: '#93c5fd' }}
-              thumbColor={sharingMatchId === trip.match.id ? '#3b82f6' : '#9ca3af'}
-            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <TouchableOpacity
+                onPress={() => router.push({
+                  pathname: '/traveler-location',
+                  params: { matchId: trip.match!.id, vipUserId: trip.vip_user_id }
+                })}
+                style={{ padding: 8 }}
+              >
+                <FontAwesome name="map" size={20} color="#3b82f6" />
+              </TouchableOpacity>
+              <Switch
+                value={sharingMatchId === trip.match.id}
+                onValueChange={(val) => handleToggleSharing(trip.match!.id, val)}
+                trackColor={{ false: '#d1d5db', true: '#93c5fd' }}
+                thumbColor={sharingMatchId === trip.match.id ? '#3b82f6' : '#9ca3af'}
+              />
+            </View>
           </View>
         )}
 
@@ -394,17 +415,36 @@ export default function MyTripsScreen() {
             </TouchableOpacity>
           )}
 
-          {!isUpcoming && isActuallyCompleted && !trip.has_review && (
-            <TouchableOpacity
-              style={[styles.reviewButton, { backgroundColor: tintColor }]}
-              onPress={() => {
-                setSelectedTripId(trip.id);
-                setReviewModalVisible(true);
-              }}
-            >
-              <FontAwesome name="star" size={14} color="#fff" />
-              <Text style={styles.reviewButtonText}>{t('reviews.title_volunteer')}</Text>
-            </TouchableOpacity>
+          {!isUpcoming && isActuallyCompleted && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {!trip.has_review ? (
+                <TouchableOpacity
+                  style={[styles.reviewButton, { backgroundColor: tintColor, flex: 1 }]}
+                  onPress={() => {
+                    setSelectedTrip(trip);
+                    setReviewModalVisible(true);
+                  }}
+                >
+                  <FontAwesome name="star" size={14} color="#fff" />
+                  <Text style={[styles.reviewButtonText, { color: "#fff" }]}>
+                    {t('reviews.title_volunteer')}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.reviewButton, { backgroundColor: 'transparent', borderWidth: 1, borderColor: tintColor, flex: 1 }]}
+                  onPress={() => {
+                    setSelectedTrip(trip);
+                    setReviewModalVisible(true);
+                  }}
+                >
+                  <FontAwesome name="edit" size={14} color={tintColor} />
+                  <Text style={[styles.reviewButtonText, { color: tintColor }]}>
+                    {t('reviews.edit_review', { defaultValue: 'Edit Review' })}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
         </View>
       </View>
@@ -485,7 +525,9 @@ export default function MyTripsScreen() {
         isVisible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}
         onSubmit={handleReviewSubmit}
-        title={t('reviews.title_volunteer')}
+        title={selectedTrip?.has_review ? t('reviews.edit_review', { defaultValue: 'Edit Review' }) : t('reviews.title_volunteer')}
+        initialRating={selectedTrip?.review?.rating}
+        initialComment={selectedTrip?.review?.comment || ''}
       />
     </View>
   );
@@ -672,7 +714,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   reviewButtonText: {
-    color: '#fff',
     fontSize: 14,
     fontWeight: '600',
   },

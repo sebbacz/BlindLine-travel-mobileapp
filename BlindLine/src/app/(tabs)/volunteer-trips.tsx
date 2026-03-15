@@ -46,7 +46,7 @@ export default function VolunteerTripsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
-  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [selectedTrip, setSelectedTrip] = useState<TripWithMatch | null>(null);
 
   const loadMyTrips = useCallback(async () => {
     if (!user) return;
@@ -79,11 +79,21 @@ export default function VolunteerTripsScreen() {
   }, [loadMyTrips]);
 
   const handleReviewSubmit = async (rating: number, comment: string) => {
-    if (!selectedTripId) return;
+    if (!selectedTrip) return;
     try {
-      await submitReview(selectedTripId, rating, comment);
+      await submitReview(selectedTrip.id, rating, comment);
       Alert.alert(t('reviews.success_title'), t('reviews.success_msg'));
-      loadMyTrips(); // Refresh to hide review button
+
+      // Optimistically update the UI before refreshing
+      setMyTrips(currentTrips =>
+        currentTrips.map(trip =>
+          trip.id === selectedTrip.id
+            ? { ...trip, has_review: true, review: { rating, comment } }
+            : trip
+        )
+      );
+
+      loadMyTrips(); // Refresh to ensure sync with server
     } catch (error) {
       throw error; // Let ReviewModal handle it
     }
@@ -478,18 +488,47 @@ export default function VolunteerTripsScreen() {
           </>
         )}
 
-        {isPast && (trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED') && !trip.has_review && (
+        {isPast && (trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED') && (
           <View style={styles.actionButtons}>
-            <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: tintColor }]}
-              onPress={() => {
-                setSelectedTripId(trip.id);
-                setReviewModalVisible(true);
-              }}
-            >
-              <FontAwesome name="star" size={16} color="#fff" />
-              <Text style={styles.actionButtonText}>{t('reviews.title_traveler')}</Text>
-            </TouchableOpacity>
+            {trip.has_review ? (
+              <TouchableOpacity
+                style={[
+                  styles.actionButton,
+                  {
+                    backgroundColor: 'transparent',
+                    borderWidth: 1,
+                    borderColor: tintColor
+                  }
+                ]}
+                onPress={() => {
+                  setSelectedTrip(trip);
+                  setReviewModalVisible(true);
+                }}
+              >
+                <FontAwesome name="edit" size={16} color={tintColor} />
+                <Text style={[styles.actionButtonText, { color: tintColor }]}>
+                  {t('reviews.edit_review', { defaultValue: 'Edit Review' })}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[
+                  styles.actionButton,
+                  {
+                    backgroundColor: tintColor,
+                  }
+                ]}
+                onPress={() => {
+                  setSelectedTrip(trip);
+                  setReviewModalVisible(true);
+                }}
+              >
+                <FontAwesome name="star" size={16} color="#fff" />
+                <Text style={[styles.actionButtonText, { color: "#fff" }]}>
+                  {t('reviews.title_traveler')}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
       </View>
@@ -598,7 +637,9 @@ export default function VolunteerTripsScreen() {
         isVisible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}
         onSubmit={handleReviewSubmit}
-        title={t('reviews.title_traveler')}
+        title={selectedTrip?.has_review ? t('reviews.edit_review', { defaultValue: 'Edit Review' }) : t('reviews.title_traveler')}
+        initialRating={selectedTrip?.review?.rating}
+        initialComment={selectedTrip?.review?.comment || ''}
       />
     </View>
   );
@@ -826,7 +867,6 @@ const styles = StyleSheet.create({
   actionButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#fff',
   },
   trackButton: {
     flexDirection: 'row',

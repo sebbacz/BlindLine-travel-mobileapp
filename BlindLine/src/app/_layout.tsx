@@ -56,11 +56,18 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const { t } = useTranslation();
+  const { t, i18n: i18nInstance } = useTranslation();
   const colorScheme = useColorScheme();
   const { user, isAuthenticated, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+
+  // Sync i18n language with user preference
+  useEffect(() => {
+    if (user?.preferredLanguage && user.preferredLanguage !== i18nInstance.language) {
+      i18nInstance.changeLanguage(user.preferredLanguage);
+    }
+  }, [user?.preferredLanguage]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -109,7 +116,14 @@ function RootLayoutNav() {
             headerBackTitle: t('common.return'),
           }}
         />
-        <Stack.Screen name="traveler-location" options={{ title: t('location_sharing.screen_title'), headerShown: true }} />
+        <Stack.Screen
+          name="traveler-location"
+          options={{
+            title: t('location_sharing.screen_title'),
+            headerShown: true,
+            headerBackTitle: t('common.return'),
+          }}
+        />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>
