@@ -31,6 +31,10 @@ export interface TripWithMatch extends TripRequest {
     volunteer_phone?: string;
   };
   has_review?: boolean;
+  review?: {
+    rating: number;
+    comment: string | null;
+  };
 }
 
 export interface AvailableTripRequest extends TripRequest {
@@ -96,7 +100,7 @@ export async function getTravelerTrips(userId: string): Promise<TripWithMatch[]>
   // Get reviews by traveler
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('trip_request_id')
+    .select('trip_request_id, rating, comment')
     .eq('reviewer_user_id', userId)
     .in('trip_request_id', tripIds);
 
@@ -106,11 +110,12 @@ export async function getTravelerTrips(userId: string): Promise<TripWithMatch[]>
     // Ignore CANCELED matches so the traveler sees "Waiting for volunteer" again.
     const match = matches?.find(m => m.trip_request_id === trip.id && m.status !== 'CANCELED');
     const volunteer = match ? volunteers?.find(v => v.id === match.volunteer_id) : null;
-    const hasReview = reviews?.some(r => r.trip_request_id === trip.id) || false;
+    const review = reviews?.find(r => r.trip_request_id === trip.id);
 
     return {
       ...trip,
-      has_review: hasReview,
+      has_review: !!review,
+      review: review ? { rating: review.rating, comment: review.comment } : undefined,
       match: match ? {
         ...match,
         volunteer_email: volunteer?.email || undefined,
@@ -292,7 +297,7 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
   // Get reviews by volunteer
   const { data: reviews } = await supabase
     .from('reviews')
-    .select('trip_request_id')
+    .select('trip_request_id, rating, comment')
     .eq('reviewer_user_id', volunteerId)
     .in('trip_request_id', tripIds);
 
@@ -303,7 +308,7 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
 
       const traveler = travelers?.find(u => u.id === trip.vip_user_id) ?? null;
       const travelerProfile = travelerProfiles?.find(p => p.user_id === trip.vip_user_id) ?? null;
-      const hasReview = reviews?.some(r => r.trip_request_id === trip.id) || false;
+      const review = reviews?.find(r => r.trip_request_id === trip.id);
 
       // Parse mobility_aids
       let mobilityAids: string[] | null = null;
@@ -332,7 +337,8 @@ export async function getVolunteerMatches(volunteerId: string): Promise<TripWith
         traveler_phone: traveler?.phone || undefined,
         traveler_mobility_aids: mobilityAids,
         traveler_preferences: preferences,
-        has_review: hasReview,
+        has_review: !!review,
+        review: review ? { rating: review.rating, comment: review.comment } : undefined,
         match: { ...match },
       };
     })

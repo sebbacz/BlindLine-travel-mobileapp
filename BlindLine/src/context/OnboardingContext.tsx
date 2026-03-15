@@ -11,10 +11,10 @@ interface OnboardingData {
 
 interface OnboardingContextType {
   data: OnboardingData;
-  setVisualImpairment: (value: string) => void;
+  setVisualImpairment: (value: string | null) => void;
   setMobilityAids: (value: string[]) => void;
   setAssistanceNeeds: (value: string[]) => void;
-  setLanguage: (value: string) => void;
+  setLanguage: (value: string | null) => void;
   submitOnboarding: () => Promise<void>;
   isSubmitting: boolean;
 }
@@ -22,7 +22,7 @@ interface OnboardingContextType {
 const OnboardingContext = createContext<OnboardingContextType | undefined>(undefined);
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
-  const { user, setOnboardingCompleted } = useAuth();
+  const { user, setOnboardingCompleted, updatePreferredLanguage } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [data, setData] = useState<OnboardingData>({
     visualImpairment: null,
@@ -31,7 +31,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     language: null,
   });
 
-  const setVisualImpairment = (value: string) => {
+  const setVisualImpairment = (value: string | null) => {
     setData((prev) => ({ ...prev, visualImpairment: value }));
   };
 
@@ -43,7 +43,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setData((prev) => ({ ...prev, assistanceNeeds: value }));
   };
 
-  const setLanguage = (value: string) => {
+  const setLanguage = (value: string | null) => {
     setData((prev) => ({ ...prev, language: value }));
   };
 
@@ -52,15 +52,17 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
 
     setIsSubmitting(true);
     try {
+      const langValue = data.language === 'skip' ? null : data.language;
+
       const preferences = JSON.stringify({
         visual_impairment: data.visualImpairment,
         assistance_needs: data.assistanceNeeds,
-        language: data.language,
+        language: langValue,
       });
 
       const mobilityAids = JSON.stringify(data.mobilityAids);
 
-      const { error } = await supabase
+      const { error: profileUpdateError } = await supabase
         .from('vip_profile')
         .update({
           mobility_aids: mobilityAids,
@@ -68,9 +70,13 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         })
         .eq('user_id', user.id);
 
-      if (error) throw new Error(error.message);
+      if (profileUpdateError) throw new Error(profileUpdateError.message);
 
+      updatePreferredLanguage(langValue);
       setOnboardingCompleted();
+    } catch (err: unknown) {
+      console.error('Failed to submit onboarding:', err);
+      throw err;
     } finally {
       setIsSubmitting(false);
     }

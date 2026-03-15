@@ -127,7 +127,7 @@ export default function RequestTripScreen() {
         [
           {
             text: 'OK',
-            onPress: () => router.back(),
+            onPress: () => router.replace('/(tabs)/two'),
           },
         ]
       );

@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -51,6 +51,7 @@ export default function RegisterScreen() {
     setError(null);
     try {
       await signUp({ email, password, phone, userType });
+      // Redirect is handled by AuthContext and RootLayoutNav
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t('register.error_failed');
       setError(message);

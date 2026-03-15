@@ -9,6 +9,7 @@ interface User {
   phone: string | null;
   userType: UserType;
   onboardingCompleted: boolean;
+  preferredLanguage: string | null;
 }
 
 interface AuthContextType {
@@ -19,6 +20,7 @@ interface AuthContextType {
   signUp: (data: SignUpData) => Promise<void>;
   signOut: () => Promise<void>;
   setOnboardingCompleted: () => void;
+  updatePreferredLanguage: (lang: string | null) => void;
 }
 
 export interface SignUpData {
@@ -56,7 +58,42 @@ async function fetchUserProfile(authUserId: string): Promise<User | null> {
     .maybeSingle();
 
   const userType: UserType = vipProfile ? 'traveler' : 'volunteer';
-  const onboardingCompleted = userType === 'volunteer' || (vipProfile?.preferences != null);
+
+  let preferredLanguage: string | null = null;
+  let onboardingCompleted = false;
+
+  if (userType === 'traveler') {
+    onboardingCompleted = vipProfile?.preferences != null;
+    if (vipProfile?.preferences) {
+      try {
+        const prefs = typeof vipProfile.preferences === 'string'
+          ? JSON.parse(vipProfile.preferences)
+          : vipProfile.preferences;
+        preferredLanguage = prefs.language || null;
+      } catch (e) {
+        console.error('Failed to parse traveler preferences:', e);
+      }
+    }
+  } else {
+    // Volunteer
+    const { data: volunteerProfile } = await supabase
+      .from('volunteer_profile')
+      .select('preferences')
+      .eq('user_id', authUserId)
+      .maybeSingle();
+
+    onboardingCompleted = true; // Volunteers don't have the same onboarding flow yet
+    if (volunteerProfile?.preferences) {
+      try {
+        const prefs = typeof volunteerProfile.preferences === 'string'
+          ? JSON.parse(volunteerProfile.preferences)
+          : volunteerProfile.preferences;
+        preferredLanguage = prefs.languages?.[0] || null; // For now, take first language
+      } catch (e) {
+        console.error('Failed to parse volunteer preferences:', e);
+      }
+    }
+  }
 
   return {
     id: userData.id,
@@ -64,6 +101,7 @@ async function fetchUserProfile(authUserId: string): Promise<User | null> {
     phone: userData.phone,
     userType,
     onboardingCompleted,
+    preferredLanguage,
   };
 }
 
@@ -95,11 +133,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async (_event, session) => {
         if (session) {
           const profile = await fetchUserProfile(session.user.id);
-          setUser(profile);
+          // Only update if we actually got a profile, to avoid race conditions during signup
+          if (profile) {
+            setUser(profile);
+            setIsLoading(false);
+          }
         } else {
           setUser(null);
+          setIsLoading(false);
         }
-        setIsLoading(false);
       }
     );
 
@@ -151,7 +193,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (profileError) throw profileError;
       }
 
-      // onAuthStateChange handles setting the user
+      // Step 4: Manually fetch profile and set user to ensure immediate login
+      // This avoids the race condition where onAuthStateChange fires before DB records are ready
+      const profile = await fetchUserProfile(userId);
+      setUser(profile);
+      setIsLoading(false);
     } catch (error) {
       setIsLoading(false);
       throw error;
@@ -160,6 +206,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setOnboardingCompleted = () => {
     setUser((prev) => prev ? { ...prev, onboardingCompleted: true } : prev);
+  };
+
+  const updatePreferredLanguage = (lang: string | null) => {
+    setUser((prev) => prev ? { ...prev, preferredLanguage: lang } : prev);
   };
 
   const signOut = async () => {
@@ -178,6 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUp,
         signOut,
         setOnboardingCompleted,
+        updatePreferredLanguage,
       }}
     >
       {children}

@@ -148,6 +148,8 @@ export const en = {
       error_password_match: "Passwords do not match.",
       error_password_length: "Password must be at least 6 characters.",
       error_failed: "Registration failed",
+      success_title: "Account Created",
+      success_msg: "Your account has been created successfully!",
       terms_prefix: "By registering, you agree to our",
       terms_link: "Terms of Service",
       terms_and: "and",
@@ -214,6 +216,8 @@ export const en = {
       hidePassword: "Hide password",
       errorFillFields: "Please fill in all fields.",
       errorLoginFailed: "Login failed",
+      errorInvalidCredentials: "Invalid email or password.",
+      errorUserNotFound: "No account found with this email.",
       forgotPassword: "Forgot Password?",
       signInButton: "Sign In",
       signingInButton: "Signing in...",
@@ -386,6 +390,7 @@ export const en = {
     reviews: {
       title_volunteer: "Review Volunteer",
       title_traveler: "Review Traveler",
+      edit_review: "Edit Review",
       success_title: "Success",
       success_msg: "Thank you for your review!"
     },

@@ -4,7 +4,7 @@ export const pl = {
       home: "Główna",
       my_trips: "Moje Przejazdy",
       volunteer: "Wolontariat",
-      my_volunteering: "Moja Pomoc",
+      my_volunteering: "Ma Pomoc",
       profile: "Profil"
     },
     intro: {
@@ -144,6 +144,8 @@ export const pl = {
       error_password_match: "Hasła nie są identyczne.",
       error_password_length: "Hasło musi mieć co najmniej 6 znaków.",
       error_failed: "Rejestracja nie powiodła się",
+      success_title: "Konto utworzone",
+      success_msg: "Twoje konto zostało utworzone pomyślnie!",
       terms_prefix: "Rejestrując się, zgadzasz się na nasze",
       terms_link: "Warunki korzystania z usługi",
       terms_and: "oraz",

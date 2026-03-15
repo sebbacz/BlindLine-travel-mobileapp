@@ -144,6 +144,8 @@ export const tr = {
       error_password_match: "Şifreler eşleşmiyor.",
       error_password_length: "Şifre en az 6 karakter olmalıdır.",
       error_failed: "Kayıt başarısız",
+      success_title: "Hesap Oluşturuldu",
+      success_msg: "Hesabınız başarıyla oluşturuldu!",
       terms_prefix: "Kaydolarak,",
       terms_link: "Hizmet Şartlarımızı",
       terms_and: "ve",
@@ -394,7 +396,7 @@ export const tr = {
       waiting: "Yolcunun konumu bekleniyor...",
       last_updated: "Son güncelleme",
       seconds_ago: "{{count}}s önce",
-      track_button: "Yolcuyu Takip Et"
+      track_button: "İçinde Yolcu Takip Et"
     },
     phone_call: {
       call_volunteer: "Gönüllüyü Ara",

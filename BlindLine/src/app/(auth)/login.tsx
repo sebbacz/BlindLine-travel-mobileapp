@@ -35,9 +35,19 @@ export default function LoginScreen() {
     setError(null);
     try {
       await signIn(email, password);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('login.errorLoginFailed');
-      setError(message);
+    } catch (err: any) {
+      // Handle specific Supabase error messages
+      const errorMessage = err?.message || '';
+
+      if (errorMessage.includes('Invalid login credentials')) {
+        setError(t('login.errorInvalidCredentials'));
+      } else if (errorMessage.includes('Email not confirmed')) {
+        setError(errorMessage); // Or a specific translation
+      } else if (errorMessage.toLowerCase().includes('not found') || errorMessage.toLowerCase().includes('no user')) {
+        setError(t('login.errorUserNotFound'));
+      } else {
+        setError(t('login.errorLoginFailed'));
+      }
     }
   };
 
@@ -148,10 +158,6 @@ export default function LoginScreen() {
                 <Text style={styles.loginButtonText}>{t('login.signInButton')}</Text>
               )}
             </TouchableOpacity>
-
-
-
-
           </View>
 
           {/* Register Link */}

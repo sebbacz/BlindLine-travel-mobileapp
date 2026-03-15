@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Modal,
@@ -17,14 +17,30 @@ interface ReviewModalProps {
   onClose: () => void;
   onSubmit: (rating: number, comment: string) => Promise<void>;
   title: string;
+  initialRating?: number;
+  initialComment?: string;
 }
 
-export default function ReviewModal({ isVisible, onClose, onSubmit, title }: ReviewModalProps) {
+export default function ReviewModal({
+  isVisible,
+  onClose,
+  onSubmit,
+  title,
+  initialRating = 0,
+  initialComment = '',
+}: ReviewModalProps) {
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState('');
+  const [rating, setRating] = useState(initialRating);
+  const [comment, setComment] = useState(initialComment);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isVisible) {
+      setRating(initialRating);
+      setComment(initialComment);
+    }
+  }, [isVisible, initialRating, initialComment]);
 
   const handleSubmit = async () => {
     if (rating === 0) {
@@ -35,8 +51,6 @@ export default function ReviewModal({ isVisible, onClose, onSubmit, title }: Rev
     setIsSubmitting(true);
     try {
       await onSubmit(rating, comment);
-      setRating(0);
-      setComment('');
       onClose();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to submit review';
