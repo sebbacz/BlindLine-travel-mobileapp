@@ -248,23 +248,15 @@ export default function ProfileScreen() {
     if (!user) return;
     setIsSavingPrefs(true);
     try {
-      const { error: userError } = await supabase
-        .from('users')
-        .update({ preferred_language: language === 'skip' ? null : language })
-        .eq('id', user.id);
-
-      if (userError) throw userError;
-
-      const preferences = JSON.stringify({
+      const preferences = {
         visual_impairment: visualImpairment,
         assistance_needs: assistanceNeeds,
         language,
-      });
-      const mobility = JSON.stringify(mobilityAids);
+      };
 
       const { error } = await supabase
         .from('vip_profile')
-        .update({ preferences, mobility_aids: mobility })
+        .update({ preferences, mobility_aids: mobilityAids })
         .eq('user_id', user.id);
 
       if (error) throw error;

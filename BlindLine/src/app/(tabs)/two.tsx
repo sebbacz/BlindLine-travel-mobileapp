@@ -46,6 +46,7 @@ export default function MyTripsScreen() {
   const [sharingMatchId, setSharingMatchId] = useState<string | null>(null);
   const [notifiedTripIds, setNotifiedTripIds] = useState<Set<string>>(new Set());
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sharingMatchIdRef = useRef<string | null>(null);
 
   const loadTrips = useCallback(async () => {
     if (!user) return;
@@ -184,9 +185,24 @@ export default function MyTripsScreen() {
   // Stop sharing when the screen unmounts
   useEffect(() => {
     return () => {
+      sharingMatchIdRef.current = null;
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, []);
+
+  // Stop sharing if the active match is no longer MATCHED (e.g. trip completed/canceled)
+  useEffect(() => {
+    if (!sharingMatchId) return;
+    const stillActive = trips.some(
+      (t) => t.match?.id === sharingMatchId && t.status === 'MATCHED'
+    );
+    if (!stillActive) {
+      // Nullify the ref immediately (synchronous) so any in-flight share() bails early
+      sharingMatchIdRef.current = null;
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      setSharingMatchId(null);
+    }
+  }, [trips, sharingMatchId]);
 
   const handleToggleSharing = async (matchId: string, enable: boolean) => {
     if (!user) return;
@@ -208,11 +224,15 @@ export default function MyTripsScreen() {
 
     // Stop any existing sharing
     if (intervalRef.current) clearInterval(intervalRef.current);
+    sharingMatchIdRef.current = matchId;
     setSharingMatchId(matchId);
 
     const share = async () => {
+      // Guard: bail out if sharing was stopped while this async call was in-flight
+      if (sharingMatchIdRef.current !== matchId) return;
       try {
         const { latitude, longitude } = await getCurrentPosition();
+        if (sharingMatchIdRef.current !== matchId) return;
         await upsertVipLocation(user.id, matchId, latitude, longitude);
       } catch (err) {
         console.error('Location sharing error:', err);
