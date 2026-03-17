@@ -264,6 +264,13 @@ export const en = {
       },
       nextButton: "Next"
     },
+    onboarding_volunteer: {
+      title: "Welcome, Volunteer!",
+      description: "To start helping travelers, you need to complete your volunteer profile. This helps us match you with the right people at the right time.",
+      subtitle: "You'll need to provide your motivation, availability, and preferred stations.",
+      button: "Complete Profile",
+      skip: "I'll do it later"
+    },
     volunteer_home: {
       loading_trips: "Loading available trips...",
       availability: {
