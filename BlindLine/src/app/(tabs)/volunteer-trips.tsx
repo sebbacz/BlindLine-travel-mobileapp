@@ -867,6 +867,7 @@ const styles = StyleSheet.create({
   actionButtonText: {
     fontSize: 14,
     fontWeight: '600',
+    color: '#fff',
   },
   trackButton: {
     flexDirection: 'row',

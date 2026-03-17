@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   ScrollView,
@@ -11,6 +11,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { Text, View } from '@/components/Themed';
+import { View as RNView } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
@@ -40,6 +41,9 @@ const STATIONS = [
   'Kortrijk',
 ];
 
+const ITEM_HEIGHT = 44;
+const VISIBLE_ITEMS = 4;
+
 export default function RequestTripScreen() {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
@@ -50,29 +54,61 @@ export default function RequestTripScreen() {
   const [departureStation, setDepartureStation] = useState('');
   const [arrivalStation, setArrivalStation] = useState('');
   const [departureDate, setDepartureDate] = useState(new Date());
-  const [showDepartureDropdown, setShowDepartureDropdown] = useState(false);
-  const [showArrivalDropdown, setShowArrivalDropdown] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState<'departure' | 'arrival' | null>(null);
+  const [dropdownAnchor, setDropdownAnchor] = useState({ top: 0, left: 0, width: 0 });
+  const departureRef = useRef<any>(null);
+  const arrivalRef = useRef<any>(null);
+  const containerRef = useRef<any>(null);
+
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [favoriteStations, setFavoriteStations] = useState<string[]>([]);
+  const [favoriteDepartures, setFavoriteDepartures] = useState<string[]>([]);
+  const [favoriteArrivals, setFavoriteArrivals] = useState<string[]>([]);
+
+  const showDepartureDropdown = activeDropdown === 'departure';
+  const showArrivalDropdown = activeDropdown === 'arrival';
+
+  const openDropdown = (which: 'departure' | 'arrival') => {
+    const ref = which === 'departure' ? departureRef : arrivalRef;
+    ref.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
+      containerRef.current?.measureInWindow((cx: number, cy: number) => {
+        setDropdownAnchor({ top: y + height + 4 - cy, left: x - cx, width });
+        setActiveDropdown(which);
+      });
+    });
+  };
+
+  const closeDropdown = () => setActiveDropdown(null);
 
   useEffect(() => {
     const fetchFavoriteStations = async () => {
       if (!user) return;
       try {
-        const { data, error } = await supabase
+        const { data } = await supabase
           .from('trip_request')
-          .select('arrival_station')
-          .eq('vip_user_id', user.id)
-          .order('created_at', { ascending: false });
+          .select('departure_station, arrival_station')
+          .eq('vip_user_id', user.id);
 
-        if (error) throw error;
+        if (!data || data.length === 0) return;
 
-        // Get unique arrival stations from recent trips
-        const unique = Array.from(new Set(data.map(t => t.arrival_station))).slice(0, 3);
-        setFavoriteStations(unique);
+        // Count frequency of each station
+        const depCount: Record<string, number> = {};
+        const arrCount: Record<string, number> = {};
+        data.forEach((row) => {
+          depCount[row.departure_station] = (depCount[row.departure_station] || 0) + 1;
+          arrCount[row.arrival_station] = (arrCount[row.arrival_station] || 0) + 1;
+        });
+
+        const top2 = (counts: Record<string, number>) =>
+          Object.entries(counts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 2)
+            .map(([station]) => station);
+
+        setFavoriteDepartures(top2(depCount));
+        setFavoriteArrivals(top2(arrCount));
       } catch (err) {
         console.error('Error fetching favorites:', err);
       }
@@ -92,7 +128,6 @@ export default function RequestTripScreen() {
   const handleSubmit = async () => {
     if (!user) return;
 
-    // Validation
     if (!departureStation) {
       setError(t('request_trip.validation.error_dep'));
       return;
@@ -124,12 +159,7 @@ export default function RequestTripScreen() {
       Alert.alert(
         t('request_trip.alerts.success_title'),
         t('request_trip.alerts.success_msg'),
-        [
-          {
-            text: 'OK',
-            onPress: () => router.replace('/(tabs)/two'),
-          },
-        ]
+        [{ text: 'OK', onPress: () => router.replace('/(tabs)/two') }]
       );
     } catch (err: any) {
       const message = err.message || t('request_trip.alerts.error_msg');
@@ -158,8 +188,6 @@ export default function RequestTripScreen() {
   const onDateChange = (event: any, selectedDate?: Date) => {
     const currentDate = selectedDate || departureDate;
     setShowDatePicker(Platform.OS === 'ios');
-
-    // Preserve the time when changing date
     const updated = new Date(currentDate);
     updated.setHours(departureDate.getHours());
     updated.setMinutes(departureDate.getMinutes());
@@ -169,19 +197,20 @@ export default function RequestTripScreen() {
   const onTimeChange = (event: any, selectedTime?: Date) => {
     const currentTime = selectedTime || departureDate;
     setShowTimePicker(Platform.OS === 'ios');
-
-    // Preserve the date when changing time
     const updated = new Date(departureDate);
     updated.setHours(currentTime.getHours());
     updated.setMinutes(currentTime.getMinutes());
     setDepartureDate(updated);
   };
 
+  const dropdownBg = colorScheme === 'dark' ? '#1c1c1e' : '#fff';
+
   return (
     <KeyboardAvoidingView
       style={styles.keyboardView}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <RNView ref={containerRef} style={{ flex: 1 }}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -195,66 +224,63 @@ export default function RequestTripScreen() {
               <FontAwesome name="train" size={32} color={tintColor} />
             </View>
             <Text style={styles.title}>{t('request_trip.header')}</Text>
-            <Text style={styles.subtitle}>
-              {t('request_trip.subtitle')}
-            </Text>
+            <Text style={styles.subtitle}>{t('request_trip.subtitle')}</Text>
           </View>
 
           {/* Form */}
           <View style={styles.formSection}>
             {/* Departure Station */}
-            <View style={[styles.inputContainer, showDepartureDropdown && styles.inputContainerRaised]}>
-              <Text style={styles.inputLabel}>{t('request_trip.labels.departure')}</Text>
-              <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
+            <View style={styles.inputContainer}>
+              <View style={styles.stationLabelContainer}>
+                <Text style={styles.inputLabel}>{t('request_trip.labels.departure')}</Text>
+                {favoriteDepartures.length > 0 && (
+                  <View style={styles.favoritesContainer}>
+                    {favoriteDepartures.map((fav) => (
+                      <TouchableOpacity
+                        key={fav}
+                        style={[styles.favoriteBadge, { backgroundColor: `${tintColor}15` }]}
+                        onPress={() => setDepartureStation(fav)}
+                      >
+                        <FontAwesome name="star" size={10} color={tintColor} />
+                        <Text style={[styles.favoriteText, { color: tintColor }]}>{fav}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+              <RNView
+                ref={departureRef}
+                style={[styles.inputWrapper, { borderColor: tintColor }]}
+              >
                 <FontAwesome name="circle-o" size={16} color={tintColor} style={styles.inputIcon} />
                 <TextInput
                   style={[styles.inputText, { color: textColor }]}
                   value={departureStation}
                   onChangeText={(text) => {
                     setDepartureStation(text);
-                    setShowDepartureDropdown(true);
+                    openDropdown('departure');
                   }}
                   onFocus={() => {
-                    setShowDepartureDropdown(true);
-                    setShowArrivalDropdown(false);
+                    openDropdown('departure');
                     setShowDatePicker(false);
                     setShowTimePicker(false);
                   }}
                   placeholder={t('request_trip.placeholders.departure')}
                   placeholderTextColor="#999"
                 />
-                <TouchableOpacity onPress={() => setShowDepartureDropdown(!showDepartureDropdown)}>
-                  <FontAwesome name={showDepartureDropdown ? "chevron-up" : "chevron-down"} size={14} color="#999" />
+                <TouchableOpacity onPress={() => showDepartureDropdown ? closeDropdown() : openDropdown('departure')}>
+                  <FontAwesome name={showDepartureDropdown ? 'chevron-up' : 'chevron-down'} size={14} color="#999" />
                 </TouchableOpacity>
-              </View>
-              {showDepartureDropdown && (
-                <View style={styles.dropdown}>
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {filterStations(departureStation).map((station) => (
-                      <TouchableOpacity
-                        key={station}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          setDepartureStation(station);
-                          setShowDepartureDropdown(false);
-                          Keyboard.dismiss();
-                        }}
-                      >
-                        <Text style={styles.dropdownText}>{station}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
+              </RNView>
             </View>
 
             {/* Arrival Station */}
-            <View style={[styles.inputContainer, showArrivalDropdown && styles.inputContainerRaisedSecondary]}>
-              <View style={styles.arrivalLabelContainer}>
+            <View style={styles.inputContainer}>
+              <View style={styles.stationLabelContainer}>
                 <Text style={styles.inputLabel}>{t('request_trip.labels.arrival')}</Text>
-                {favoriteStations.length > 0 && (
+                {favoriteArrivals.length > 0 && (
                   <View style={styles.favoritesContainer}>
-                    {favoriteStations.map((fav) => (
+                    {favoriteArrivals.map((fav) => (
                       <TouchableOpacity
                         key={fav}
                         style={[styles.favoriteBadge, { backgroundColor: `${tintColor}15` }]}
@@ -267,47 +293,30 @@ export default function RequestTripScreen() {
                   </View>
                 )}
               </View>
-              <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
+              <RNView
+                ref={arrivalRef}
+                style={[styles.inputWrapper, { borderColor: tintColor }]}
+              >
                 <FontAwesome name="map-marker" size={18} color={tintColor} style={styles.inputIcon} />
                 <TextInput
                   style={[styles.inputText, { color: textColor }]}
                   value={arrivalStation}
                   onChangeText={(text) => {
                     setArrivalStation(text);
-                    setShowArrivalDropdown(true);
+                    openDropdown('arrival');
                   }}
                   onFocus={() => {
-                    setShowArrivalDropdown(true);
-                    setShowDepartureDropdown(false);
+                    openDropdown('arrival');
                     setShowDatePicker(false);
                     setShowTimePicker(false);
                   }}
                   placeholder={t('request_trip.placeholders.arrival')}
                   placeholderTextColor="#999"
                 />
-                <TouchableOpacity onPress={() => setShowArrivalDropdown(!showArrivalDropdown)}>
-                  <FontAwesome name={showArrivalDropdown ? "chevron-up" : "chevron-down"} size={14} color="#999" />
+                <TouchableOpacity onPress={() => showArrivalDropdown ? closeDropdown() : openDropdown('arrival')}>
+                  <FontAwesome name={showArrivalDropdown ? 'chevron-up' : 'chevron-down'} size={14} color="#999" />
                 </TouchableOpacity>
-              </View>
-              {showArrivalDropdown && (
-                <View style={styles.dropdown}>
-                  <ScrollView style={styles.dropdownScroll} nestedScrollEnabled>
-                    {filterStations(arrivalStation).map((station) => (
-                      <TouchableOpacity
-                        key={station}
-                        style={styles.dropdownItem}
-                        onPress={() => {
-                          setArrivalStation(station);
-                          setShowArrivalDropdown(false);
-                          Keyboard.dismiss();
-                        }}
-                      >
-                        <Text style={styles.dropdownText}>{station}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                </View>
-              )}
+              </RNView>
             </View>
 
             {/* Date Selection */}
@@ -318,8 +327,7 @@ export default function RequestTripScreen() {
                 onPress={() => {
                   setShowDatePicker(true);
                   setShowTimePicker(false);
-                  setShowDepartureDropdown(false);
-                  setShowArrivalDropdown(false);
+                  closeDropdown();
                   Keyboard.dismiss();
                 }}
               >
@@ -337,10 +345,7 @@ export default function RequestTripScreen() {
                 />
               )}
               {Platform.OS === 'ios' && showDatePicker && (
-                <TouchableOpacity
-                  style={styles.pickerDone}
-                  onPress={() => setShowDatePicker(false)}
-                >
+                <TouchableOpacity style={styles.pickerDone} onPress={() => setShowDatePicker(false)}>
                   <Text style={[styles.pickerDoneText, { color: tintColor }]}>Done</Text>
                 </TouchableOpacity>
               )}
@@ -354,8 +359,7 @@ export default function RequestTripScreen() {
                 onPress={() => {
                   setShowTimePicker(true);
                   setShowDatePicker(false);
-                  setShowDepartureDropdown(false);
-                  setShowArrivalDropdown(false);
+                  closeDropdown();
                   Keyboard.dismiss();
                 }}
               >
@@ -373,10 +377,7 @@ export default function RequestTripScreen() {
                 />
               )}
               {Platform.OS === 'ios' && showTimePicker && (
-                <TouchableOpacity
-                  style={styles.pickerDone}
-                  onPress={() => setShowTimePicker(false)}
-                >
+                <TouchableOpacity style={styles.pickerDone} onPress={() => setShowTimePicker(false)}>
                   <Text style={[styles.pickerDoneText, { color: tintColor }]}>Done</Text>
                 </TouchableOpacity>
               )}
@@ -415,29 +416,61 @@ export default function RequestTripScreen() {
               <View style={[styles.infoNumber, { backgroundColor: tintColor }]}>
                 <Text style={styles.infoNumberText}>1</Text>
               </View>
-              <Text style={styles.infoText}>
-                {t('request_trip.next_steps.step1')}
-              </Text>
+              <Text style={styles.infoText}>{t('request_trip.next_steps.step1')}</Text>
             </View>
             <View style={styles.infoItem}>
               <View style={[styles.infoNumber, { backgroundColor: tintColor }]}>
                 <Text style={styles.infoNumberText}>2</Text>
               </View>
-              <Text style={styles.infoText}>
-                {t('request_trip.next_steps.step2')}
-              </Text>
+              <Text style={styles.infoText}>{t('request_trip.next_steps.step2')}</Text>
             </View>
             <View style={styles.infoItem}>
               <View style={[styles.infoNumber, { backgroundColor: tintColor }]}>
                 <Text style={styles.infoNumberText}>3</Text>
               </View>
-              <Text style={styles.infoText}>
-                {t('request_trip.next_steps.step3')}
-              </Text>
+              <Text style={styles.infoText}>{t('request_trip.next_steps.step3')}</Text>
             </View>
           </View>
         </View>
       </ScrollView>
+
+      {/* Dropdown overlay — sibling to ScrollView, never nested inside it */}
+      {activeDropdown !== null && (
+        <RNView style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          {/* Backdrop: transparent, closes dropdown on outside tap */}
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            onPress={closeDropdown}
+            activeOpacity={1}
+          />
+          {/* Dropdown list positioned under the active input */}
+          <RNView style={[
+            styles.dropdown,
+            { top: dropdownAnchor.top, left: dropdownAnchor.left, width: dropdownAnchor.width, backgroundColor: dropdownBg },
+          ]}>
+            <ScrollView
+              style={{ maxHeight: ITEM_HEIGHT * VISIBLE_ITEMS }}
+              keyboardShouldPersistTaps="always"
+              bounces={false}
+            >
+              {filterStations(activeDropdown === 'departure' ? departureStation : arrivalStation).map((station) => (
+                <TouchableOpacity
+                  key={station}
+                  style={styles.dropdownItem}
+                  onPress={() => {
+                    if (activeDropdown === 'departure') setDepartureStation(station);
+                    else setArrivalStation(station);
+                    closeDropdown();
+                  }}
+                >
+                  <Text style={styles.dropdownText}>{station}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </RNView>
+        </RNView>
+      )}
+      </RNView>
     </KeyboardAvoidingView>
   );
 }
@@ -455,9 +488,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 20,
-  },
-  header: {
-    marginBottom: 16,
   },
   titleSection: {
     alignItems: 'center',
@@ -488,21 +518,13 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     marginBottom: 16,
-    zIndex: 1,
-    position: 'relative',
-  },
-  inputContainerRaised: {
-    zIndex: 30,
-  },
-  inputContainerRaisedSecondary: {
-    zIndex: 20,
   },
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
     marginBottom: 8,
   },
-  arrivalLabelContainer: {
+  stationLabelContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -541,27 +563,17 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
   },
-  placeholder: {
-    opacity: 0.5,
-  },
   dropdown: {
     position: 'absolute',
-    top: 78,
-    left: 0,
-    right: 0,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(128, 128, 128, 0.3)',
-    maxHeight: 200,
-    zIndex: 1000,
-    elevation: 5,
+    borderColor: 'rgba(128, 128, 128, 0.2)',
+    elevation: 8,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  dropdownScroll: {
-    maxHeight: 200,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    overflow: 'hidden',
   },
   dropdownItem: {
     paddingVertical: 12,
