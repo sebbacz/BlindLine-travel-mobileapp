@@ -5,12 +5,22 @@ import { useColorScheme } from '@/components/useColorScheme';
 import Colors from '@/constants/Colors';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/context/AuthContext';
 
 export default function WelcomeScreen() {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const router = useRouter();
+  const { user } = useAuth();
+
+  const handleNext = () => {
+    if (user?.userType === 'volunteer') {
+      router.push('/(onboarding)/volunteer');
+    } else {
+      router.push('/(onboarding)/vision');
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -33,7 +43,7 @@ export default function WelcomeScreen() {
 
       <TouchableOpacity
         style={[styles.button, { backgroundColor: tintColor }]}
-        onPress={() => router.push('/(onboarding)/vision')}
+        onPress={handleNext}
         accessibilityRole="button"
         accessibilityLabel={t('welcome.button')}
       >

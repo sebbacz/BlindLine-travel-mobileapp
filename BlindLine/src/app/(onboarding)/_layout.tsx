@@ -14,6 +14,7 @@ export default function OnboardingLayout() {
         <Stack.Screen name="mobility" />
         <Stack.Screen name="assistance" />
         <Stack.Screen name="language" />
+        <Stack.Screen name="volunteer" />
       </Stack>
     </OnboardingProvider>
   );

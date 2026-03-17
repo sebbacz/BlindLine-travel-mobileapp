@@ -80,23 +80,27 @@ function RootLayoutNav() {
       router.replace('/(auth)');
     } else if (isAuthenticated && inAuthGroup) {
       // Logged in but still in auth screens → check onboarding
-      if (user?.userType === 'traveler' && !user.onboardingCompleted) {
+      if (!user?.onboardingCompleted) {
         router.replace('/(onboarding)/welcome');
       } else {
         router.replace('/(tabs)');
       }
     } else if (isAuthenticated && inOnboardingGroup) {
-      // In onboarding screens → redirect out if not needed
-      if (user?.userType !== 'traveler' || user.onboardingCompleted) {
-        router.replace('/(tabs)');
+      // In onboarding screens → redirect out if already completed
+      if (user?.onboardingCompleted) {
+        if (user?.userType === 'volunteer') {
+          router.replace('/(tabs)/profile');
+        } else {
+          router.replace('/(tabs)');
+        }
       }
     } else if (isAuthenticated && !inOnboardingGroup && !inAuthGroup) {
-      // Authenticated, not in auth or onboarding → check if traveler needs onboarding
-      if (user?.userType === 'traveler' && !user.onboardingCompleted) {
+      // Authenticated, not in auth or onboarding → check if onboarding is needed
+      if (!user?.onboardingCompleted) {
         router.replace('/(onboarding)/welcome');
       }
     }
-  }, [isAuthenticated, isLoading, segments, user?.onboardingCompleted]);
+  }, [isAuthenticated, isLoading, segments, user?.onboardingCompleted, user?.userType]);
 
   if (isLoading) {
     return null;
