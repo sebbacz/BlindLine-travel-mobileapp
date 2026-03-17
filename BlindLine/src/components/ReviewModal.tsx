@@ -35,10 +35,11 @@ export default function ReviewModal({
   const [comment, setComment] = useState(initialComment);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Reset/Pre-fill when modal opens
   useEffect(() => {
     if (isVisible) {
-      setRating(initialRating);
-      setComment(initialComment);
+      setRating(initialRating || 0);
+      setComment(initialComment || '');
     }
   }, [isVisible, initialRating, initialComment]);
 
@@ -59,6 +60,8 @@ export default function ReviewModal({
       setIsSubmitting(false);
     }
   };
+
+  const isEditing = initialRating > 0;
 
   return (
     <Modal
@@ -124,7 +127,9 @@ export default function ReviewModal({
               {isSubmitting ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={styles.submitButtonText}>Submit</Text>
+                <Text style={styles.submitButtonText}>
+                  {isEditing ? 'Update Review' : 'Submit Review'}
+                </Text>
               )}
             </TouchableOpacity>
           </View>
@@ -152,7 +157,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
-    backgroundColor: '#fff', // Default background, Themed View will override if setup correctly
+    backgroundColor: '#fff',
   },
   modalTitle: {
     fontSize: 20,
