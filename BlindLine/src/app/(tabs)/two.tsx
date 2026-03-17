@@ -64,6 +64,7 @@ export default function MyTripsScreen() {
     loadTrips();
   }, [loadTrips]);
 
+  // Real-time updates for VIP
   useEffect(() => {
     if (!user) return;
     const subscription = subscribeToUserTrips(user.id, loadTrips);
@@ -72,6 +73,7 @@ export default function MyTripsScreen() {
     };
   }, [user, loadTrips]);
 
+  // Logic for no match found after 10 minutes
   useEffect(() => {
     const checkNoMatchFound = () => {
       const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
@@ -120,7 +122,7 @@ export default function MyTripsScreen() {
       }
     };
 
-    const interval = setInterval(checkNoMatchFound, 10000);
+    const interval = setInterval(checkNoMatchFound, 10000); // Check every 10 seconds
     checkNoMatchFound();
 
     return () => clearInterval(interval);
@@ -137,16 +139,14 @@ export default function MyTripsScreen() {
       await submitReview(selectedTrip.id, rating, comment);
       Alert.alert(t('reviews.success_title'), t('reviews.success_msg'));
 
-      // Optimistically update the list
-      const updatedTrip = { ...selectedTrip, has_review: true, review: { rating, comment } };
+      // Optimistically update the UI before refreshing
       setTrips(currentTrips =>
         currentTrips.map(trip =>
-          trip.id === selectedTrip.id ? updatedTrip : trip
+          trip.id === selectedTrip.id
+            ? { ...trip, has_review: true, review: { rating, comment } }
+            : trip
         )
       );
-
-      // Crucial: Update selectedTrip so if they open the modal again immediately, it has the data
-      setSelectedTrip(updatedTrip);
 
       loadTrips();
     } catch (error) {
@@ -181,6 +181,7 @@ export default function MyTripsScreen() {
     );
   };
 
+  // Stop sharing when the screen unmounts
   useEffect(() => {
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
@@ -205,6 +206,7 @@ export default function MyTripsScreen() {
       return;
     }
 
+    // Stop any existing sharing
     if (intervalRef.current) clearInterval(intervalRef.current);
     setSharingMatchId(matchId);
 
@@ -217,6 +219,7 @@ export default function MyTripsScreen() {
       }
     };
 
+    // Share immediately, then every 10 seconds
     share();
     intervalRef.current = setInterval(share, 10000);
   };
@@ -266,6 +269,7 @@ export default function MyTripsScreen() {
     }
   };
 
+  // Separate upcoming and past trips
   const now = new Date();
   const upcomingTrips = trips.filter(
     (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELED' && t.match?.status !== 'COMPLETED' && new Date(t.departure_time) >= now
@@ -281,7 +285,12 @@ export default function MyTripsScreen() {
     const isActuallyCompleted = trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED';
 
     return (
-      <View key={trip.id} style={styles.tripCard}>
+      <View
+        key={trip.id}
+        style={styles.tripCard}
+        accessibilityRole="button"
+        accessibilityLabel={`${trip.departure_station} to ${trip.arrival_station}. ${date} ${time}. ${trip.status}`}
+      >
         <View style={styles.tripHeader}>
           <View style={styles.tripRoute}>
             <View style={styles.stationContainer}>
@@ -342,16 +351,20 @@ export default function MyTripsScreen() {
           </View>
         ) : null}
 
+        {/* Call Volunteer — prominent button for MATCHED upcoming trips */}
         {isUpcoming && trip.status === 'MATCHED' && trip.match && (
           <TouchableOpacity
             style={styles.callButton}
             onPress={() => handleCallVolunteer(trip.match?.volunteer_phone)}
+            accessibilityRole="button"
+            accessibilityLabel={t('phone_call.call_volunteer')}
           >
             <FontAwesome name="phone" size={20} color="#fff" />
             <Text style={styles.callButtonText}>{t('phone_call.call_volunteer')}</Text>
           </TouchableOpacity>
         )}
 
+        {/* Location Sharing — only for MATCHED upcoming trips */}
         {isUpcoming && trip.status === 'MATCHED' && trip.match && (
           <View style={styles.locationRow}>
             <View style={styles.locationLabelRow}>
@@ -383,6 +396,7 @@ export default function MyTripsScreen() {
           </View>
         )}
 
+        {/* Action Buttons */}
         <View style={styles.cardActions}>
           {isUpcoming && trip.status !== 'CANCELED' && (
             <TouchableOpacity
@@ -402,44 +416,34 @@ export default function MyTripsScreen() {
           )}
 
           {!isUpcoming && isActuallyCompleted && (
-            <View style={{ marginTop: 12 }}>
-              {trip.has_review && (
-                <View style={styles.ratingSummary}>
-                  <View style={styles.starsRow}>
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <FontAwesome
-                        key={s}
-                        name={s <= (trip.review?.rating || 0) ? "star" : "star-o"}
-                        size={14}
-                        color="#FFD700"
-                      />
-                    ))}
-                  </View>
-                  <Text style={styles.ratingLabel}>{t('reviews.your_review', { defaultValue: 'Your Review' })}</Text>
-                </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {!trip.has_review ? (
+                <TouchableOpacity
+                  style={[styles.reviewButton, { backgroundColor: tintColor, flex: 1 }]}
+                  onPress={() => {
+                    setSelectedTrip(trip);
+                    setReviewModalVisible(true);
+                  }}
+                >
+                  <FontAwesome name="star" size={14} color="#fff" />
+                  <Text style={[styles.reviewButtonText, { color: "#fff" }]}>
+                    {t('reviews.title_volunteer')}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.reviewButton, { backgroundColor: 'transparent', borderWidth: 1, borderColor: tintColor, flex: 1 }]}
+                  onPress={() => {
+                    setSelectedTrip(trip);
+                    setReviewModalVisible(true);
+                  }}
+                >
+                  <FontAwesome name="edit" size={14} color={tintColor} />
+                  <Text style={[styles.reviewButtonText, { color: tintColor }]}>
+                    {t('reviews.edit_review', { defaultValue: 'Edit Review' })}
+                  </Text>
+                </TouchableOpacity>
               )}
-
-              <TouchableOpacity
-                style={[
-                  styles.reviewButton,
-                  {
-                    backgroundColor: trip.has_review ? 'transparent' : tintColor,
-                    borderWidth: trip.has_review ? 1 : 0,
-                    borderColor: tintColor
-                  }
-                ]}
-                onPress={() => {
-                  setSelectedTrip(trip);
-                  setReviewModalVisible(true);
-                }}
-              >
-                <FontAwesome name={trip.has_review ? "edit" : "star"} size={14} color={trip.has_review ? tintColor : "#fff"} />
-                <Text style={[styles.reviewButtonText, { color: trip.has_review ? tintColor : "#fff" }]}>
-                  {trip.has_review
-                    ? t('reviews.edit_review', { defaultValue: 'Edit Review' })
-                    : t('reviews.title_volunteer')}
-                </Text>
-              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -467,19 +471,28 @@ export default function MyTripsScreen() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        accessible={true}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={tintColor} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={tintColor}
+          />
         }
       >
         <View style={styles.container}>
+          {/* New Trip Button */}
           <TouchableOpacity
             style={[styles.newTripButton, { backgroundColor: tintColor }]}
             onPress={() => router.push('/request-trip')}
+            accessibilityRole="button"
+            accessibilityLabel={t('traveler_trips.plan_new_trip')}
           >
             <FontAwesome name="plus" size={18} color="#fff" />
             <Text style={styles.newTripButtonText}>{t('traveler_trips.plan_new_trip')}</Text>
           </TouchableOpacity>
 
+          {/* Upcoming Trips */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>{t('traveler_trips.sections.upcoming')}</Text>
             {upcomingTrips.length > 0 ? (
@@ -488,10 +501,12 @@ export default function MyTripsScreen() {
               <View style={styles.emptyState}>
                 <FontAwesome name="calendar-o" size={40} color="#ccc" />
                 <Text style={styles.emptyText}>{t('traveler_trips.empty.no_upcoming')}</Text>
+                <Text style={styles.emptySubtext}>{t('traveler_trips.empty.no_upcoming_hint')}</Text>
               </View>
             )}
           </View>
 
+          {/* Past Trips */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>{t('traveler_trips.sections.past')}</Text>
             {pastTrips.length > 0 ? (
@@ -519,51 +534,247 @@ export default function MyTripsScreen() {
 }
 
 const styles = StyleSheet.create({
-  scrollView: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
-  container: { flex: 1, padding: 16 },
-  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
-  loadingText: { fontSize: 16, opacity: 0.6 },
-  newTripButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, borderRadius: 12, marginBottom: 24, gap: 8 },
-  newTripButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 16 },
-  tripCard: { borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(128,128,128,0.2)' },
-  tripHeader: { marginBottom: 12 },
-  tripRoute: { gap: 4 },
-  stationContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stationText: { fontSize: 16, fontWeight: '500' },
-  routeLine: { flexDirection: 'row', alignItems: 'center', paddingLeft: 5, paddingVertical: 4, gap: 8 },
-  line: { height: 2, width: 20 },
-  tripDetails: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(128,128,128,0.1)' },
-  tripDateTime: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tripDateText: { fontSize: 14, opacity: 0.7 },
-  tripStatus: { flexDirection: 'row', alignItems: 'center' },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, gap: 6 },
-  statusText: { fontSize: 12, fontWeight: '600' },
-  volunteerInfo: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(128,128,128,0.1)' },
-  volunteerAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#4CAF50', alignItems: 'center', justifyContent: 'center' },
-  volunteerDetails: { flex: 1 },
-  volunteerText: { fontSize: 12, opacity: 0.6 },
-  volunteerName: { fontSize: 14, fontWeight: '600' },
-  volunteerPhone: { fontSize: 13, opacity: 0.7, marginTop: 2 },
-  waitingVolunteer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(128,128,128,0.1)' },
-  waitingText: { fontSize: 14, color: '#FF9800' },
-  cardActions: { marginTop: 4 },
-  cancelButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#E53935', gap: 6 },
-  cancelButtonText: { color: '#E53935', fontSize: 14, fontWeight: '500' },
-  reviewButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 8, gap: 6 },
-  reviewButtonText: { fontSize: 14, fontWeight: '600' },
-  ratingSummary: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
-  starsRow: { flexDirection: 'row', gap: 2 },
-  ratingLabel: { fontSize: 12, opacity: 0.5, fontWeight: '500' },
-  emptyState: { alignItems: 'center', paddingVertical: 40, gap: 8 },
-  emptyText: { fontSize: 16, opacity: 0.5 },
-  callButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#22c55e', paddingVertical: 14, borderRadius: 12, marginTop: 12, gap: 10 },
-  callButtonText: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  locationRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, marginTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(128, 128, 128, 0.1)' },
-  locationLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
-  locationLabel: { fontSize: 14, fontWeight: '500', color: '#3b82f6' },
-  activeIndicator: { backgroundColor: '#dcfce7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 6 },
-  activeText: { fontSize: 11, color: '#16a34a', fontWeight: '600' },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  container: {
+    flex: 1,
+    padding: 16,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    fontSize: 16,
+    opacity: 0.6,
+  },
+  newTripButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginBottom: 24,
+    gap: 8,
+  },
+  newTripButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginBottom: 16,
+  },
+  tripCard: {
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(128,128,128,0.2)',
+  },
+  tripHeader: {
+    marginBottom: 12,
+  },
+  tripRoute: {
+    gap: 4,
+  },
+  stationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stationText: {
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  routeLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 5,
+    paddingVertical: 4,
+    gap: 8,
+  },
+  line: {
+    height: 2,
+    width: 20,
+  },
+  tripDetails: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128,128,128,0.1)',
+  },
+  tripDateTime: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  tripDateText: {
+    fontSize: 14,
+    opacity: 0.7,
+  },
+  tripStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 6,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  volunteerInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128,128,128,0.1)',
+  },
+  volunteerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#4CAF50',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  volunteerDetails: {
+    flex: 1,
+  },
+  volunteerText: {
+    fontSize: 12,
+    opacity: 0.6,
+  },
+  volunteerName: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  volunteerPhone: {
+    fontSize: 13,
+    opacity: 0.7,
+    marginTop: 2,
+  },
+  waitingVolunteer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128,128,128,0.1)',
+  },
+  waitingText: {
+    fontSize: 14,
+    color: '#FF9800',
+  },
+  cardActions: {
+    marginTop: 12,
+  },
+  cancelButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E53935',
+    gap: 6,
+  },
+  cancelButtonText: {
+    color: '#E53935',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  reviewButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 8,
+    gap: 6,
+  },
+  reviewButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    gap: 8,
+  },
+  emptyText: {
+    fontSize: 16,
+    opacity: 0.5,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    opacity: 0.4,
+  },
+  callButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#22c55e',
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 12,
+    gap: 10,
+  },
+  callButtonText: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(128, 128, 128, 0.1)',
+  },
+  locationLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  locationLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#3b82f6',
+  },
+  activeIndicator: {
+    backgroundColor: '#dcfce7',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginLeft: 6,
+  },
+  activeText: {
+    fontSize: 11,
+    color: '#16a34a',
+    fontWeight: '600',
+  },
 });
