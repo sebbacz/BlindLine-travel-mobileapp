@@ -11,7 +11,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   userInterfaceStyle: 'automatic',
   newArchEnabled: true,
   splash: {
-    image: './assets/images/splash-icon.png',
+    image: './assets/images/splash-icon-dark.png',
     resizeMode: 'contain',
     backgroundColor: '#ffffff',
   },
@@ -22,10 +22,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       NSLocationWhenInUseUsageDescription:
         'BlindLine needs your location to share it with your matched volunteer.',
     },
+    icon: {
+      dark: './assets/images/ios-dark.png',
+      light: './assets/images/ios-light.png',
+      tinted: './assets/images/ios-tinted.png'
+    }
   },
   android: {
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
+      monochromeImage: './assets/images/adaptive-icon.png',
       backgroundColor: '#ffffff',
     },
     edgeToEdgeEnabled: true,
