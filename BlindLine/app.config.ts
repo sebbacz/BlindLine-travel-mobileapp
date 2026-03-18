@@ -45,11 +45,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     output: 'static',
     favicon: './assets/images/favicon.png',
   },
-plugins: [
-  'expo-router',
-  'expo-secure-store',
-  'expo-location',
-],
+  plugins: [
+    'expo-router',
+    'expo-secure-store',
+    'expo-location',
+  ],
   experiments: {
     typedRoutes: true,
   },
