@@ -180,6 +180,12 @@ export const de = {
         departure: "Abfahrtsbahnhof wählen",
         arrival: "Ankunftsbahnhof wählen"
       },
+      dropdown: {
+        close: "Bahnhofsliste schließen",
+        open_departure: "Abfahrtsbahnhofsliste öffnen",
+        open_arrival: "Ankunftsbahnhofsliste öffnen",
+        search: "Bahnhöfe suchen"
+      },
       validation: {
         error_dep: "Bitte wählen Sie einen Abfahrtsbahnhof aus",
         error_arr: "Bitte wählen Sie einen Ankunftsbahnhof aus",
@@ -397,7 +403,9 @@ export const de = {
       waiting: "Warten auf den Standort des Reisenden...",
       last_updated: "Zuletzt aktualisiert",
       seconds_ago: "vor {{count}}s",
-      track_button: "Reisenden verfolgen"
+      track_button: "Reisenden verfolgen",
+      view_map: "Karte anzeigen",
+      share_hint: "Aktiviert oder deaktiviert die GPS-Standortfreigabe mit Ihrem Freiwilligen"
     },
     phone_call: {
       call_volunteer: "Freiwilligen anrufen",

@@ -181,6 +181,12 @@ export const pl = {
         departure: "Wybierz stację odjazdową",
         arrival: "Wybierz stację docelową"
       },
+      dropdown: {
+        close: "Zamknij listę stacji",
+        open_departure: "Otwórz listę stacji odjazdu",
+        open_arrival: "Otwórz listę stacji przyjazdu",
+        search: "Szukaj stacji"
+      },
       validation: {
         error_dep: "Proszę wybrać stację odjazdową",
         error_arr: "Proszę wybrać stację docelową",
@@ -398,7 +404,9 @@ export const pl = {
       waiting: "Oczekiwanie na lokalizację podróżnego...",
       last_updated: "Ostatnia aktualizacja",
       seconds_ago: "{{count}}s temu",
-      track_button: "Śledź podróżnego"
+      track_button: "Śledź podróżnego",
+      view_map: "Pokaż mapę",
+      share_hint: "Włącza lub wyłącza udostępnianie lokalizacji GPS wolontariuszowi"
     },
     phone_call: {
       call_volunteer: "Zadzwoń do wolontariusza",

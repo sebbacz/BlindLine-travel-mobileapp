@@ -308,38 +308,44 @@ export default function MyTripsScreen() {
       <View
         key={trip.id}
         style={styles.tripCard}
-        accessibilityRole="button"
-        accessibilityLabel={`${trip.departure_station} to ${trip.arrival_station}. ${date} ${time}. ${trip.status}`}
       >
         <View style={styles.tripHeader}>
           <View style={styles.tripRoute}>
             <View style={styles.stationContainer}>
-              <FontAwesome name="circle-o" size={12} color={tintColor} />
+              <FontAwesome name="circle-o" size={12} color={tintColor} accessible={false} importantForAccessibility="no" />
               <Text style={styles.stationText}>{trip.departure_station}</Text>
             </View>
-            <View style={styles.routeLine}>
+            <View style={styles.routeLine} importantForAccessibility="no-hide-descendants">
               <View style={[styles.line, { backgroundColor: tintColor }]} />
-              <FontAwesome name="train" size={16} color={tintColor} />
+              <FontAwesome name="train" size={16} color={tintColor} accessible={false} importantForAccessibility="no" />
               <View style={[styles.line, { backgroundColor: tintColor }]} />
             </View>
             <View style={styles.stationContainer}>
-              <FontAwesome name="map-marker" size={14} color={tintColor} />
+              <FontAwesome name="map-marker" size={14} color={tintColor} accessible={false} importantForAccessibility="no" />
               <Text style={styles.stationText}>{trip.arrival_station}</Text>
             </View>
           </View>
         </View>
 
         <View style={styles.tripDetails}>
-          <View style={styles.tripDateTime}>
-            <FontAwesome name="calendar" size={14} color="#666" />
+          <View
+            style={styles.tripDateTime}
+            accessible={true}
+            accessibilityLabel={`${date}, ${time}`}
+          >
+            <FontAwesome name="calendar" size={14} color="#666" accessible={false} importantForAccessibility="no" />
             <Text style={styles.tripDateText}>{date}</Text>
-            <FontAwesome name="clock-o" size={14} color="#666" style={{ marginLeft: 12 }} />
+            <FontAwesome name="clock-o" size={14} color="#666" style={{ marginLeft: 12 }} accessible={false} importantForAccessibility="no" />
             <Text style={styles.tripDateText}>{time}</Text>
           </View>
 
           <View style={styles.tripStatus}>
-            <View style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}>
-              <FontAwesome name={getStatusIcon(trip.status)} size={12} color={statusColor} />
+            <View
+              style={[styles.statusBadge, { backgroundColor: `${statusColor}20` }]}
+              accessible={true}
+              accessibilityLabel={t(`traveler_trips.status.${trip.status.toLowerCase()}`, { defaultValue: trip.status })}
+            >
+              <FontAwesome name={getStatusIcon(trip.status)} size={12} color={statusColor} accessible={false} importantForAccessibility="no" />
               <Text style={[styles.statusText, { color: statusColor }]}>
                 {t(`traveler_trips.status.${trip.status.toLowerCase()}`, { defaultValue: trip.status })}
               </Text>
@@ -349,8 +355,8 @@ export default function MyTripsScreen() {
 
         {trip.match?.volunteer_email ? (
           <View style={styles.volunteerInfo}>
-            <View style={styles.volunteerAvatar}>
-              <FontAwesome name="user" size={16} color="#fff" />
+            <View style={styles.volunteerAvatar} importantForAccessibility="no-hide-descendants">
+              <FontAwesome name="user" size={16} color="#fff" accessible={false} importantForAccessibility="no" />
             </View>
             <View style={styles.volunteerDetails}>
               <Text style={styles.volunteerText}>
@@ -358,15 +364,22 @@ export default function MyTripsScreen() {
               </Text>
               <Text style={styles.volunteerName}>{trip.match.volunteer_email}</Text>
               {trip.match.volunteer_phone && (
-                <Text style={styles.volunteerPhone}>
+                <Text
+                  style={styles.volunteerPhone}
+                  accessibilityLabel={trip.match.volunteer_phone}
+                >
                   <FontAwesome name="phone" size={12} color="#666" /> {trip.match.volunteer_phone}
                 </Text>
               )}
             </View>
           </View>
         ) : trip.status === 'PENDING' ? (
-          <View style={styles.waitingVolunteer}>
-            <FontAwesome name="hourglass-half" size={14} color="#FF9800" />
+          <View
+            style={styles.waitingVolunteer}
+            accessible={true}
+            accessibilityLabel={t('traveler_trips.status.waiting')}
+          >
+            <FontAwesome name="hourglass-half" size={14} color="#FF9800" accessible={false} importantForAccessibility="no" />
             <Text style={styles.waitingText}>{t('traveler_trips.status.waiting')}</Text>
           </View>
         ) : null}
@@ -379,7 +392,7 @@ export default function MyTripsScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('phone_call.call_volunteer')}
           >
-            <FontAwesome name="phone" size={20} color="#fff" />
+            <FontAwesome name="phone" size={20} color="#fff" accessible={false} importantForAccessibility="no" />
             <Text style={styles.callButtonText}>{t('phone_call.call_volunteer')}</Text>
           </TouchableOpacity>
         )}
@@ -388,7 +401,7 @@ export default function MyTripsScreen() {
         {isUpcoming && trip.status === 'MATCHED' && trip.match && (
           <View style={styles.locationRow}>
             <View style={styles.locationLabelRow}>
-              <FontAwesome name="map-marker" size={14} color="#3b82f6" />
+              <FontAwesome name="map-marker" size={14} color="#3b82f6" accessible={false} importantForAccessibility="no" />
               <Text style={styles.locationLabel}>{t('location_sharing.share_label')}</Text>
               {sharingMatchId === trip.match.id && (
                 <View style={styles.activeIndicator}>
@@ -403,14 +416,18 @@ export default function MyTripsScreen() {
                   params: { matchId: trip.match!.id, vipUserId: trip.vip_user_id }
                 })}
                 style={{ padding: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('location_sharing.view_map')}
               >
-                <FontAwesome name="map" size={20} color="#3b82f6" />
+                <FontAwesome name="map" size={20} color="#3b82f6" accessible={false} importantForAccessibility="no" />
               </TouchableOpacity>
               <Switch
                 value={sharingMatchId === trip.match.id}
                 onValueChange={(val) => handleToggleSharing(trip.match!.id, val)}
                 trackColor={{ false: '#d1d5db', true: '#93c5fd' }}
                 thumbColor={sharingMatchId === trip.match.id ? '#3b82f6' : '#9ca3af'}
+                accessibilityLabel={t('location_sharing.share_label')}
+                accessibilityHint={t('location_sharing.share_hint')}
               />
             </View>
           </View>
@@ -423,12 +440,14 @@ export default function MyTripsScreen() {
               style={styles.cancelButton}
               onPress={() => handleCancelTrip(trip)}
               disabled={isCanceling}
+              accessibilityRole="button"
+              accessibilityLabel={t('traveler_trips.actions.cancel_trip')}
             >
               {isCanceling ? (
                 <ActivityIndicator color="#E53935" size="small" />
               ) : (
                 <>
-                  <FontAwesome name="times" size={14} color="#E53935" />
+                  <FontAwesome name="times" size={14} color="#E53935" accessible={false} importantForAccessibility="no" />
                   <Text style={styles.cancelButtonText}>{t('traveler_trips.actions.cancel_trip')}</Text>
                 </>
               )}
@@ -444,8 +463,10 @@ export default function MyTripsScreen() {
                     setSelectedTrip(trip);
                     setReviewModalVisible(true);
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('reviews.title_volunteer')}
                 >
-                  <FontAwesome name="star" size={14} color="#fff" />
+                  <FontAwesome name="star" size={14} color="#fff" accessible={false} importantForAccessibility="no" />
                   <Text style={[styles.reviewButtonText, { color: "#fff" }]}>
                     {t('reviews.title_volunteer')}
                   </Text>
@@ -457,8 +478,10 @@ export default function MyTripsScreen() {
                     setSelectedTrip(trip);
                     setReviewModalVisible(true);
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('reviews.edit_review', { defaultValue: 'Edit Review' })}
                 >
-                  <FontAwesome name="edit" size={14} color={tintColor} />
+                  <FontAwesome name="edit" size={14} color={tintColor} accessible={false} importantForAccessibility="no" />
                   <Text style={[styles.reviewButtonText, { color: tintColor }]}>
                     {t('reviews.edit_review', { defaultValue: 'Edit Review' })}
                   </Text>
@@ -491,7 +514,6 @@ export default function MyTripsScreen() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
-        accessible={true}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -508,7 +530,7 @@ export default function MyTripsScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('traveler_trips.plan_new_trip')}
           >
-            <FontAwesome name="plus" size={18} color="#fff" />
+            <FontAwesome name="plus" size={18} color="#fff" accessible={false} importantForAccessibility="no" />
             <Text style={styles.newTripButtonText}>{t('traveler_trips.plan_new_trip')}</Text>
           </TouchableOpacity>
 
@@ -518,8 +540,12 @@ export default function MyTripsScreen() {
             {upcomingTrips.length > 0 ? (
               upcomingTrips.map(trip => renderTripCard(trip, true))
             ) : (
-              <View style={styles.emptyState}>
-                <FontAwesome name="calendar-o" size={40} color="#ccc" />
+              <View
+                style={styles.emptyState}
+                accessible={true}
+                accessibilityLabel={`${t('traveler_trips.empty.no_upcoming')}. ${t('traveler_trips.empty.no_upcoming_hint')}`}
+              >
+                <FontAwesome name="calendar-o" size={40} color="#ccc" accessible={false} importantForAccessibility="no" />
                 <Text style={styles.emptyText}>{t('traveler_trips.empty.no_upcoming')}</Text>
                 <Text style={styles.emptySubtext}>{t('traveler_trips.empty.no_upcoming_hint')}</Text>
               </View>
@@ -532,8 +558,12 @@ export default function MyTripsScreen() {
             {pastTrips.length > 0 ? (
               pastTrips.map(trip => renderTripCard(trip, false))
             ) : (
-              <View style={styles.emptyState}>
-                <FontAwesome name="history" size={40} color="#ccc" />
+              <View
+                style={styles.emptyState}
+                accessible={true}
+                accessibilityLabel={t('traveler_trips.empty.no_past')}
+              >
+                <FontAwesome name="history" size={40} color="#ccc" accessible={false} importantForAccessibility="no" />
                 <Text style={styles.emptyText}>{t('traveler_trips.empty.no_past')}</Text>
               </View>
             )}

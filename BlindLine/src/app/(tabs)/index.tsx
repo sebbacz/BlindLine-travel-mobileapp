@@ -19,17 +19,17 @@ export default function HomeScreen() {
     <ScrollView
       style={styles.scrollView}
       contentContainerStyle={styles.scrollContent}
-      accessible={true}
     >
       <View style={styles.container}>
         {/* Hero Section */}
         <View style={styles.heroSection}>
-          <View style={styles.logoContainer}>
+          <View style={styles.logoContainer} importantForAccessibility="no-hide-descendants">
             <FontAwesome
               name="train"
               size={60}
               color={tintColor}
-              accessibilityLabel="BlindLine train logo"
+              accessible={false}
+              importantForAccessibility="no"
             />
           </View>
           <Text style={styles.appName}>{t('landing.appName')}</Text>
@@ -50,8 +50,8 @@ export default function HomeScreen() {
               accessibilityLabel={t('home.needAssistance.description')}
               accessibilityHint="Opens the trip request form"
             >
-              <View style={[styles.iconCircle, { backgroundColor: `${tintColor}15` }]}>
-                <FontAwesome name="eye-slash" size={32} color={tintColor} />
+              <View style={[styles.iconCircle, { backgroundColor: `${tintColor}15` }]} importantForAccessibility="no-hide-descendants">
+                <FontAwesome name="eye-slash" size={32} color={tintColor} accessible={false} importantForAccessibility="no" />
               </View>
               <Text style={styles.cardTitle}>{t('home.needAssistance.title')}</Text>
               <Text style={styles.cardDescription}>
@@ -59,7 +59,7 @@ export default function HomeScreen() {
               </Text>
               <View style={[styles.cardButton, { backgroundColor: tintColor }]}>
                 <Text style={styles.cardButtonText}>{t('home.needAssistance.button')}</Text>
-                <FontAwesome name="chevron-right" size={14} color="#fff" />
+                <FontAwesome name="chevron-right" size={14} color="#fff" accessible={false} importantForAccessibility="no" />
               </View>
             </TouchableOpacity>
           ) : (
@@ -70,8 +70,8 @@ export default function HomeScreen() {
               accessibilityLabel={t('home.wantToHelp.description')}
               accessibilityHint="Opens available trips"
             >
-              <View style={[styles.iconCircle, { backgroundColor: '#4CAF5015' }]}>
-                <FontAwesome name="heart" size={32} color="#4CAF50" />
+              <View style={[styles.iconCircle, { backgroundColor: '#4CAF5015' }]} importantForAccessibility="no-hide-descendants">
+                <FontAwesome name="heart" size={32} color="#4CAF50" accessible={false} importantForAccessibility="no" />
               </View>
               <Text style={styles.cardTitle}>{t('home.wantToHelp.title')}</Text>
               <Text style={styles.cardDescription}>
@@ -79,7 +79,7 @@ export default function HomeScreen() {
               </Text>
               <View style={[styles.cardButton, { backgroundColor: '#4CAF50' }]}>
                 <Text style={styles.cardButtonText}>{t('home.wantToHelp.button')}</Text>
-                <FontAwesome name="chevron-right" size={14} color="#fff" />
+                <FontAwesome name="chevron-right" size={14} color="#fff" accessible={false} importantForAccessibility="no" />
               </View>
             </TouchableOpacity>
           )}
@@ -89,9 +89,13 @@ export default function HomeScreen() {
         <View style={styles.featuresSection}>
           <Text style={styles.sectionTitle}>{t('landing.howItWorks.title')}</Text>
 
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIcon, { backgroundColor: '#E3F2FD' }]}>
-              <FontAwesome name="calendar-plus-o" size={24} color={tintColor} />
+          <View
+            style={styles.featureItem}
+            accessible={true}
+            accessibilityLabel={`${t('landing.howItWorks.planYourTrip.title')}. ${t('landing.howItWorks.planYourTrip.description')}`}
+          >
+            <View style={[styles.featureIcon, { backgroundColor: '#E3F2FD' }]} importantForAccessibility="no-hide-descendants">
+              <FontAwesome name="calendar-plus-o" size={24} color={tintColor} accessible={false} importantForAccessibility="no" />
             </View>
             <View style={styles.featureText}>
               <Text style={styles.featureTitle}>{t('landing.howItWorks.planYourTrip.title')}</Text>
@@ -101,9 +105,13 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIcon, { backgroundColor: '#E8F5E9' }]}>
-              <FontAwesome name="handshake-o" size={24} color="#4CAF50" />
+          <View
+            style={styles.featureItem}
+            accessible={true}
+            accessibilityLabel={`${t('landing.howItWorks.getMatched.title')}. ${t('landing.howItWorks.getMatched.description')}`}
+          >
+            <View style={[styles.featureIcon, { backgroundColor: '#E8F5E9' }]} importantForAccessibility="no-hide-descendants">
+              <FontAwesome name="handshake-o" size={24} color="#4CAF50" accessible={false} importantForAccessibility="no" />
             </View>
             <View style={styles.featureText}>
               <Text style={styles.featureTitle}>{t('landing.howItWorks.getMatched.title')}</Text>
@@ -113,9 +121,13 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIcon, { backgroundColor: '#FFF3E0' }]}>
-              <FontAwesome name="comments" size={24} color="#FF9800" />
+          <View
+            style={styles.featureItem}
+            accessible={true}
+            accessibilityLabel={`${t('landing.howItWorks.connectAndConfirm.title')}. ${t('landing.howItWorks.connectAndConfirm.description')}`}
+          >
+            <View style={[styles.featureIcon, { backgroundColor: '#FFF3E0' }]} importantForAccessibility="no-hide-descendants">
+              <FontAwesome name="comments" size={24} color="#FF9800" accessible={false} importantForAccessibility="no" />
             </View>
             <View style={styles.featureText}>
               <Text style={styles.featureTitle}>{t('landing.howItWorks.connectAndConfirm.title')}</Text>
@@ -125,9 +137,13 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={styles.featureItem}>
-            <View style={[styles.featureIcon, { backgroundColor: '#F3E5F5' }]}>
-              <FontAwesome name="train" size={24} color="#9C27B0" />
+          <View
+            style={styles.featureItem}
+            accessible={true}
+            accessibilityLabel={`${t('landing.howItWorks.travelTogether.title')}. ${t('landing.howItWorks.travelTogether.description')}`}
+          >
+            <View style={[styles.featureIcon, { backgroundColor: '#F3E5F5' }]} importantForAccessibility="no-hide-descendants">
+              <FontAwesome name="train" size={24} color="#9C27B0" accessible={false} importantForAccessibility="no" />
             </View>
             <View style={styles.featureText}>
               <Text style={styles.featureTitle}>{t('landing.howItWorks.travelTogether.title')}</Text>

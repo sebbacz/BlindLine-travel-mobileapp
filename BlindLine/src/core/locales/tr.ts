@@ -166,6 +166,12 @@ export const tr = {
         departure: "Kalkış istasyonu seçin",
         arrival: "Varış istasyonu seçin"
       },
+      dropdown: {
+        close: "İstasyon listesini kapat",
+        open_departure: "Kalkış istasyonu listesini aç",
+        open_arrival: "Varış istasyonu listesini aç",
+        search: "İstasyon ara"
+      },
       validation: {
         error_dep: "Lütfen bir kalkış istasyonu seçin",
         error_arr: "Lütfen bir varış istasyonu seçin",
@@ -396,7 +402,9 @@ export const tr = {
       waiting: "Yolcunun konumu bekleniyor...",
       last_updated: "Son güncelleme",
       seconds_ago: "{{count}}s önce",
-      track_button: "İçinde Yolcu Takip Et"
+      track_button: "İçinde Yolcu Takip Et",
+      view_map: "Haritayı görüntüle",
+      share_hint: "Gönüllünüzle GPS konumunuzu paylaşmayı açar veya kapatır"
     },
     phone_call: {
       call_volunteer: "Gönüllüyü Ara",

@@ -181,6 +181,12 @@ export const fr = {
         departure: "Sélectionnez la gare de départ",
         arrival: "Sélectionnez la gare d'arrivée"
       },
+      dropdown: {
+        close: "Fermer la liste des gares",
+        open_departure: "Ouvrir la liste des gares de départ",
+        open_arrival: "Ouvrir la liste des gares d'arrivée",
+        search: "Rechercher des gares"
+      },
       validation: {
         error_dep: "Veuillez sélectionner une gare de départ",
         error_arr: "Veuillez sélectionner une gare d'arrivée",
@@ -398,7 +404,9 @@ export const fr = {
       waiting: "En attente de la position du voyageur...",
       last_updated: "Dernière mise à jour",
       seconds_ago: "il y a {{count}}s",
-      track_button: "Suivre le voyageur"
+      track_button: "Suivre le voyageur",
+      view_map: "Voir la carte",
+      share_hint: "Active ou désactive le partage de votre position GPS avec votre bénévole"
     },
     phone_call: {
       call_volunteer: "Appeler le bénévole",

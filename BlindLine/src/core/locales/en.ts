@@ -185,6 +185,12 @@ export const en = {
         departure: "Select departure station",
         arrival: "Select arrival station"
       },
+      dropdown: {
+        close: "Close station list",
+        open_departure: "Open departure station list",
+        open_arrival: "Open arrival station list",
+        search: "Search stations"
+      },
       validation: {
         error_dep: "Please select a departure station",
         error_arr: "Please select an arrival station",
@@ -410,7 +416,9 @@ export const en = {
       waiting: "Waiting for traveler's location...",
       last_updated: "Last updated",
       seconds_ago: "{{count}}s ago",
-      track_button: "Track Traveler"
+      track_button: "Track Traveler",
+      view_map: "View map",
+      share_hint: "Toggles sharing your GPS location with your volunteer"
     },
     phone_call: {
       call_volunteer: "Call Volunteer",
