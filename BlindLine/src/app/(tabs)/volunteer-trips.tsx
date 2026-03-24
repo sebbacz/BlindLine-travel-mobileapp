@@ -1,3 +1,36 @@
+/**
+ * My Volunteering screen — the volunteer's trip management dashboard.
+ *
+ * Displays all matches for the volunteer, organized into three sections:
+ *
+ * 1. Pending Requests (orange, bell icon):
+ *    Trips where the volunteer was auto-matched (trip=PENDING, match=ACTIVE) but
+ *    has not yet accepted. Accept calls `volunteer_accept_match` RPC (sets trip to MATCHED).
+ *    Decline calls `volunteer_decline_match` RPC (match→CANCELED, trip stays PENDING
+ *    for potential re-matching).
+ *
+ * 2. Active Commitments (green, star icon):
+ *    Accepted trips (trip=MATCHED, match=ACTIVE). Volunteer can:
+ *    - Complete the trip (trip→COMPLETED, match→COMPLETED)
+ *    - Cancel their offer (match→CANCELED, trip reverts to PENDING)
+ *    - Track Traveler's GPS location via /traveler-location screen
+ *    - Call the Traveler via native phone dialer
+ *
+ * 3. Past Trips:
+ *    Completed or canceled trips. Completed trips show a "Review Traveler" button.
+ *    Impact stats (completed trip count) shown at the bottom.
+ *
+ * Key status distinction:
+ * - pendingRequests: trip.status === 'PENDING' && match.status === 'ACTIVE'
+ *   (auto-matched, awaiting volunteer decision)
+ * - activeTrips: trip.status === 'MATCHED' && match.status === 'ACTIVE'
+ *   (accepted, currently active)
+ *
+ * Real-time: subscribeToVolunteerMatches() listens for match and trip_request changes,
+ * so accept/decline/complete actions from either party update the list automatically.
+ *
+ * Redirects travelers away: this screen is volunteer-only.
+ */
 import { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
@@ -35,6 +68,8 @@ export default function VolunteerTripsScreen() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
 
+  // Guard: only volunteers should see this screen.
+  // Wait until auth is resolved before redirecting to avoid a flash.
   useEffect(() => {
     if (isLoading) return;
     if (user?.userType !== 'volunteer') {
@@ -44,10 +79,17 @@ export default function VolunteerTripsScreen() {
 
   const [myTrips, setMyTrips] = useState<TripWithMatch[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  // Tracks which trip is currently being processed (accept/decline/cancel/complete)
+  // to show a loading spinner and disable the button during async operations.
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
   const [selectedTrip, setSelectedTrip] = useState<TripWithMatch | null>(null);
 
+  /**
+   * Fetches all matches for this volunteer from Supabase.
+   * `getVolunteerMatches` joins trip_request + traveler profile data and filters
+   * out trips that the volunteer can no longer see due to RLS (e.g., after cancellation).
+   */
   const loadMyTrips = useCallback(async () => {
     if (!user) return;
     try {
@@ -64,7 +106,8 @@ export default function VolunteerTripsScreen() {
     loadMyTrips();
   }, [loadMyTrips]);
 
-  // Real-time updates
+  // Subscribe to real-time match and trip_request changes so the list
+  // updates automatically when either party takes an action.
   useEffect(() => {
     if (!user) return;
     const subscription = subscribeToVolunteerMatches(user.id, loadMyTrips);
@@ -78,6 +121,12 @@ export default function VolunteerTripsScreen() {
     loadMyTrips();
   }, [loadMyTrips]);
 
+  /**
+   * Submits a review for the traveler of the selected trip.
+   * Optimistically updates local state before re-fetching from the server,
+   * so the UI reflects the change immediately without a spinner delay.
+   * Errors are re-thrown so ReviewModal can display them inline.
+   */
   const handleReviewSubmit = async (rating: number, comment: string) => {
     if (!selectedTrip) return;
     try {
@@ -99,11 +148,21 @@ export default function VolunteerTripsScreen() {
     }
   };
 
+  /**
+   * Translates raw mobility aid keys (e.g. "white_cane") to localized labels.
+   * Returns null when the aids array is empty so callers can skip rendering.
+   */
   const formatMobilityAids = (aids: string[] | null | undefined): string | null => {
     if (!aids || aids.length === 0) return null;
     return aids.map(a => t(`volunteer_trips.mobility_labels.${a}`, { defaultValue: a })).join(', ');
   };
 
+  /**
+   * Builds a concise human-readable summary of a traveler's VIP preferences
+   * from the jsonb `preferences` object stored on `vip_profile`.
+   * Returns the components joined by a dot separator (·), or null if empty.
+   * Uses i18n keys with fallback to the raw value to handle any unrecognized values gracefully.
+   */
   const formatPreferences = (prefs: Record<string, unknown> | null | undefined): string | null => {
     if (!prefs) return null;
     const parts: string[] = [];
@@ -118,11 +177,17 @@ export default function VolunteerTripsScreen() {
     }
     if (prefs.language && typeof prefs.language === 'string') {
       const lang = t(`onboarding_language.options.${prefs.language}`, { defaultValue: prefs.language });
+      // Capitalize the first letter for display
       parts.push(lang.charAt(0).toUpperCase() + lang.slice(1));
     }
     return parts.length > 0 ? parts.join(' · ') : null;
   };
 
+  /**
+   * Prompts the volunteer to confirm accepting an auto-matched trip.
+   * On confirm: calls `volunteer_accept_match` RPC which sets trip.status → MATCHED.
+   * The trip then moves from "Pending Requests" to "Active Commitments" via real-time update.
+   */
   const handleAcceptMatch = (trip: TripWithMatch) => {
     if (!trip.match) return;
 
@@ -156,6 +221,13 @@ export default function VolunteerTripsScreen() {
     );
   };
 
+  /**
+   * Prompts the volunteer to confirm declining an auto-matched trip.
+   * On confirm: calls `volunteer_decline_match` RPC which:
+   *   - Sets match.status → CANCELED
+   *   - Leaves trip.status as PENDING so the server can re-match with another volunteer
+   * The trip disappears from this volunteer's list after the reload.
+   */
   const handleDeclineMatch = (trip: TripWithMatch) => {
     if (!trip.match) return;
 
@@ -188,6 +260,11 @@ export default function VolunteerTripsScreen() {
     );
   };
 
+  /**
+   * Prompts the volunteer to confirm canceling a previously accepted trip.
+   * On confirm: calls `cancelVolunteerOffer` which sets match.status → CANCELED
+   * and reverts trip.status → PENDING for potential re-matching.
+   */
   const handleCancelOffer = (trip: TripWithMatch) => {
     if (!trip.match) return;
 
@@ -220,6 +297,11 @@ export default function VolunteerTripsScreen() {
     );
   };
 
+  /**
+   * Marks a trip as completed after the journey is done.
+   * Calls `completeTrip` which updates both trip.status and match.status → COMPLETED.
+   * The trip moves to "Past Trips" section and a "Review Traveler" button appears.
+   */
   const handleCompleteTrip = (trip: TripWithMatch) => {
     Alert.alert(
       t('volunteer_trips.alerts.complete_title'),
@@ -251,6 +333,10 @@ export default function VolunteerTripsScreen() {
     );
   };
 
+  /**
+   * Opens the native phone dialer with the traveler's phone number.
+   * Shows an alert if the traveler has no phone number set on their profile.
+   */
   const handleCallTraveler = (phone: string | undefined) => {
     if (!phone) {
       Alert.alert(t('phone_call.no_phone_title'), t('phone_call.no_phone_msg'));
@@ -259,6 +345,7 @@ export default function VolunteerTripsScreen() {
     Linking.openURL(`tel:${phone}`);
   };
 
+  /** Formats an ISO departure_time string into separate date and time display strings. */
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
     const dateOptions: Intl.DateTimeFormatOptions = {
@@ -278,6 +365,11 @@ export default function VolunteerTripsScreen() {
 
   const pendingColor = '#FF9800';
 
+  /**
+   * Returns the accent color for a status badge.
+   * The PENDING+ACTIVE combination (auto-matched, awaiting decision) is
+   * treated specially with orange to draw attention before the trip is accepted.
+   */
   const getStatusColor = (status: string, matchStatus?: string) => {
     if (status === 'PENDING' && matchStatus === 'ACTIVE') return pendingColor;
     switch (status) {
@@ -307,21 +399,41 @@ export default function VolunteerTripsScreen() {
   };
 
   const getStatusLabel = (status: string, matchStatus?: string): string => {
+    // The PENDING+ACTIVE state has its own label separate from a plain PENDING trip
     if (status === 'PENDING' && matchStatus === 'ACTIVE') return t('volunteer_trips.status.pending');
     const key = status?.toLowerCase() || 'unknown';
     return t(`volunteer_trips.status.${key}`, { defaultValue: status });
   };
 
+  // --- Section filters ---
+  // pendingRequests: auto-matched trips the volunteer hasn't accepted/declined yet
   const pendingRequests = myTrips.filter(
     (t) => t.status === 'PENDING' && t.match?.status === 'ACTIVE'
   );
+  // activeTrips: accepted trips (trip=MATCHED) or any remaining ACTIVE match that isn't a pending request.
+  // Excludes pending requests by checking match ID to avoid double-counting.
   const activeTrips = myTrips.filter(
     (t) => (t.status === 'MATCHED' || t.status === 'PENDING') && t.match?.status === 'ACTIVE' && !pendingRequests.some(p => p.match?.id === t.match?.id)
   );
+  // pastTrips: any trip or match that has reached a terminal state (COMPLETED or CANCELED)
   const pastTrips = myTrips.filter(
     (t) => t.status === 'COMPLETED' || t.status === 'CANCELED' || t.match?.status === 'COMPLETED' || t.match?.status === 'CANCELED'
   );
 
+  /**
+   * Renders a single trip card with section-appropriate actions.
+   *
+   * @param trip - The trip+match data to render
+   * @param section - Which section is rendering the card; controls which action buttons appear
+   *
+   * Layout per section:
+   * - 'pending': Accept (green filled) + Decline (red outlined)
+   * - 'active':  Complete (green filled) + Cancel (red outlined) + Track Traveler + Call Traveler
+   * - 'past':    Review Traveler button (or Edit Review if already reviewed)
+   *
+   * The card key uses match.id when available because the same trip_request could theoretically
+   * appear more than once in the raw data if RLS returns duplicates — match.id is unique per card.
+   */
   const renderTripCard = (trip: TripWithMatch, section: 'pending' | 'active' | 'past') => {
     const { date, time } = formatDateTime(trip.departure_time);
     const isProcessing = processingId === trip.id;
@@ -336,6 +448,7 @@ export default function VolunteerTripsScreen() {
         key={trip.match?.id || trip.id}
         style={[
           styles.tripCard,
+          // Highlight pending cards with a colored border to draw attention
           isPending && { borderColor: pendingColor, borderWidth: 1.5 },
         ]}
       >
@@ -381,11 +494,13 @@ export default function VolunteerTripsScreen() {
           </View>
         </View>
 
+        {/* Traveler info: email, phone, mobility aids, and assistance preferences */}
         <View style={styles.travelerInfo}>
           <View style={[styles.travelerAvatar, { backgroundColor: tintColor }]}>
             <FontAwesome name="user" size={16} color="#fff" />
           </View>
           <View style={styles.travelerDetails}>
+            {/* Label changes based on section to reflect tense ("Needs help" / "Helping" / "Helped") */}
             <Text style={styles.travelerLabel}>
               {isPending ? t('volunteer_trips.labels.needs_help') : isActive ? t('volunteer_trips.labels.helping') : t('volunteer_trips.labels.helped')}
             </Text>
@@ -408,6 +523,7 @@ export default function VolunteerTripsScreen() {
           </View>
         </View>
 
+        {/* Accept / Decline buttons — only shown for auto-matched pending trips */}
         {isPending && (
           <View style={styles.actionButtons}>
             <TouchableOpacity
@@ -436,6 +552,7 @@ export default function VolunteerTripsScreen() {
           </View>
         )}
 
+        {/* Complete / Cancel / Track / Call buttons — only shown for active accepted trips */}
         {isActive && (
           <>
             <View style={styles.actionButtons}>
@@ -464,6 +581,9 @@ export default function VolunteerTripsScreen() {
               </TouchableOpacity>
             </View>
 
+            {/* Track Traveler: opens the full-screen map at /traveler-location,
+                passing both matchId (to subscribe to the right location channel)
+                and vipUserId (second guard for the real-time filter in locationService). */}
             {trip.match && (
               <TouchableOpacity
                 style={styles.trackButton}
@@ -478,6 +598,7 @@ export default function VolunteerTripsScreen() {
               </TouchableOpacity>
             )}
 
+            {/* Call Traveler: opens native dialer via tel: URI */}
             <TouchableOpacity
               style={styles.callButton}
               onPress={() => handleCallTraveler(trip.traveler_phone)}
@@ -488,9 +609,11 @@ export default function VolunteerTripsScreen() {
           </>
         )}
 
+        {/* Review button — only for past completed trips (not canceled) */}
         {isPast && (trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED') && (
           <View style={styles.actionButtons}>
             {trip.has_review ? (
+              // Show "Edit Review" if the volunteer has already submitted one
               <TouchableOpacity
                 style={[
                   styles.actionButton,
@@ -558,9 +681,11 @@ export default function VolunteerTripsScreen() {
         }
       >
         <View style={styles.container}>
+          {/* Section 1: Pending Requests — only shown when there are auto-matched trips to decide on */}
           {pendingRequests.length > 0 && (
             <View style={styles.section}>
               <View style={styles.pendingHeader}>
+                {/* Count badge to immediately convey how many decisions need attention */}
                 <View style={[styles.pendingBadge, { backgroundColor: `${pendingColor}20` }]}>
                   <Text style={[styles.pendingBadgeText, { color: pendingColor }]}>
                     {pendingRequests.length}
@@ -578,6 +703,7 @@ export default function VolunteerTripsScreen() {
             </View>
           )}
 
+          {/* Section 2: Active Commitments — accepted trips in progress */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               <FontAwesome name="star" size={16} color={volunteerColor} /> {t('volunteer_trips.sections.active')}
@@ -589,6 +715,7 @@ export default function VolunteerTripsScreen() {
               <View style={styles.emptyState}>
                 <FontAwesome name="calendar-check-o" size={40} color="#ccc" />
                 <Text style={styles.emptyText}>{t('volunteer_trips.empty.no_active')}</Text>
+                {/* Adjust hint text depending on whether there are pending requests to accept */}
                 <Text style={styles.emptySubtext}>
                   {pendingRequests.length > 0
                     ? t('volunteer_trips.empty.no_active_hint_pending')
@@ -598,6 +725,7 @@ export default function VolunteerTripsScreen() {
             )}
           </View>
 
+          {/* Section 3: Past Trips — completed and canceled */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               <FontAwesome name="history" size={16} color="#666" /> {t('volunteer_trips.sections.past')}
@@ -613,6 +741,7 @@ export default function VolunteerTripsScreen() {
             )}
           </View>
 
+          {/* Impact stats — only shown when there is at least one completed trip */}
           {pastTrips.filter((t) => t.status === 'COMPLETED' || t.match?.status === 'COMPLETED').length > 0 && (
             <View style={styles.statsSection}>
               <Text style={statsStyles.statsTitle}>{t('volunteer_trips.impact.title')}</Text>
@@ -633,6 +762,7 @@ export default function VolunteerTripsScreen() {
         </View>
       </ScrollView>
 
+      {/* ReviewModal is rendered outside the ScrollView so it overlays the full screen */}
       <ReviewModal
         isVisible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}

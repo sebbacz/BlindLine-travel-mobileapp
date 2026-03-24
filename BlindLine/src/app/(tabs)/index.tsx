@@ -1,3 +1,25 @@
+/**
+ * Home screen — the main landing tab shown to all authenticated users after onboarding.
+ *
+ * The screen renders different content depending on user type:
+ *
+ * Traveler view:
+ *   - "I Need Assistance" action card → navigates to /request-trip modal
+ *   - Shows the trip request flow entry point with a prominent CTA
+ *
+ * Volunteer view:
+ *   - "I Want to Help" action card → navigates to the volunteer-home tab
+ *   - Encourages volunteers to go browse available pending trips
+ *
+ * Both views share:
+ *   - App logo / branding header
+ *   - Role-specific tagline
+ *   - "How It Works" feature list (same as landing page)
+ *   - Partner/initiative footer
+ *
+ * Accessibility: decorative icons use importantForAccessibility="no" to prevent
+ * screen readers from announcing them as tappable elements.
+ */
 import { StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -33,6 +55,7 @@ export default function HomeScreen() {
             />
           </View>
           <Text style={styles.appName}>{t('landing.appName')}</Text>
+          {/* Role-specific tagline — traveler sees assistance-focused copy, volunteer sees volunteer copy */}
           <Text style={styles.tagline}>
             {isTraveler
               ? t('home.tagline_traveler')
@@ -40,9 +63,10 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        {/* Role-specific Action Card */}
+        {/* Role-specific Action Card — single CTA directing to the primary action */}
         <View style={styles.actionCardsContainer}>
           {isTraveler ? (
+            // Traveler: request a trip
             <TouchableOpacity
               style={styles.actionCard}
               onPress={() => router.push('/request-trip')}
@@ -63,6 +87,7 @@ export default function HomeScreen() {
               </View>
             </TouchableOpacity>
           ) : (
+            // Volunteer: browse available trips
             <TouchableOpacity
               style={styles.actionCard}
               onPress={() => router.push('/(tabs)/volunteer-home')}
@@ -85,7 +110,7 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Quick Features */}
+        {/* How It Works section — 4-step process explanation */}
         <View style={styles.featuresSection}>
           <Text style={styles.sectionTitle}>{t('landing.howItWorks.title')}</Text>
 

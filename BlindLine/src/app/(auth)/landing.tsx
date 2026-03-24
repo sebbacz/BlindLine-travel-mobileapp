@@ -1,3 +1,18 @@
+/**
+ * Landing / showcase screen — the full marketing page shown before login.
+ *
+ * Displays:
+ * - Hero section with logo, app name, tagline
+ * - Two action cards (traveler "I Need Assistance" and volunteer "I Want to Help")
+ * - "How It Works" feature list (plan trip → get matched → connect → travel together)
+ * - Partner/initiative footer
+ *
+ * Both action cards navigate to login regardless of which card the user taps.
+ * Role selection happens during registration, not here. The cards are visual
+ * affordances to explain the two user types.
+ *
+ * Navigation: Either card → (auth)/login
+ */
 import { StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -12,6 +27,7 @@ export default function LandingScreen() {
   const tintColor = Colors[colorScheme ?? 'light'].tint;
   const router = useRouter();
 
+  // Both cards lead to the same login screen — role is chosen at registration time
   const handleCardPress = () => {
     router.push('/(auth)/login');
   };
@@ -38,8 +54,9 @@ export default function LandingScreen() {
           <Text style={styles.description}>{t('landing.description')}</Text>
         </View>
 
-        {/* Main Action Cards */}
+        {/* Main Action Cards — traveler (blue) and volunteer (green) */}
         <View style={styles.actionCardsContainer}>
+          {/* Traveler card — blue/tint color scheme */}
           <TouchableOpacity
             style={[styles.actionCard, { borderColor: tintColor }]}
             onPress={handleCardPress}
@@ -59,6 +76,7 @@ export default function LandingScreen() {
             </View>
           </TouchableOpacity>
 
+          {/* Volunteer card — green color scheme */}
           <TouchableOpacity
             style={[styles.actionCard, { borderColor: '#4CAF50' }]}
             onPress={handleCardPress}
@@ -79,7 +97,7 @@ export default function LandingScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Quick Features */}
+        {/* How It Works section — 4-step flow overview */}
         <View style={styles.featuresSection}>
           <Text style={styles.sectionTitle}>{t('landing.howItWorks.title')}</Text>
 

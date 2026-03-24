@@ -1,3 +1,14 @@
+/**
+ * Intro / splash screen — the first screen users see when they open the app.
+ *
+ * This is a simple branding screen that shows the BlindLine logo, app name,
+ * tagline, and a brief description before directing users to the landing page.
+ *
+ * Navigation: Continue button → (auth)/landing
+ *
+ * This screen is always shown to unauthenticated users; the root layout
+ * guard redirects authenticated users away from (auth) automatically.
+ */
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -38,7 +49,7 @@ export default function IntroScreen() {
         </Text>
       </View>
 
-      {/* Continue Button */}
+      {/* Continue Button — navigates to the landing page where users pick their role */}
       <View style={styles.bottomSection}>
         <TouchableOpacity
           style={[styles.continueButton, { backgroundColor: tintColor }]}

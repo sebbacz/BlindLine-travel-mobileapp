@@ -1,3 +1,13 @@
+/**
+ * Welcome screen — first screen of the onboarding flow for both travelers and volunteers.
+ *
+ * Acts as a branching point: the user type determines which path follows.
+ * - Travelers: proceed to the traveler-specific onboarding (vision → mobility → assistance → language)
+ * - Volunteers: skip traveler questions and go directly to the volunteer onboarding screen
+ *
+ * This screen itself does not collect any data; it is a welcome/explanation screen
+ * that tells users what to expect before they start providing their preferences.
+ */
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -14,6 +24,11 @@ export default function WelcomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
 
+  /**
+   * Branches to the appropriate onboarding screen based on user type.
+   * Volunteers have a much simpler onboarding — they just see one screen
+   * and then go to their profile to fill in availability and preferences.
+   */
   const handleNext = () => {
     if (user?.userType === 'volunteer') {
       router.push('/(onboarding)/volunteer');

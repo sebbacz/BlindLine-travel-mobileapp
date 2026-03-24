@@ -1,3 +1,20 @@
+/**
+ * Volunteer onboarding screen — a single welcome/confirmation step for new volunteers.
+ *
+ * Unlike the traveler onboarding (4 steps), volunteers only see this one screen.
+ * It explains the volunteering role and offers two paths:
+ *
+ * - "Set Up Profile" (primary): calls setOnboardingCompleted() and routes to the
+ *   profile tab where volunteers can fill in their availability, preferred routes,
+ *   languages, and assistance preferences.
+ *
+ * - "Skip for Now": marks onboarding as complete and goes to the home tab.
+ *   Volunteers can still set up their profile later via the Profile tab.
+ *
+ * Note: setOnboardingCompleted() is a local state mutation in AuthContext — it does
+ * NOT write to Supabase. The volunteer's onboardingCompleted flag in the DB is
+ * determined by whether volunteer_profile.preferences is non-null.
+ */
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -14,11 +31,19 @@ export default function VolunteerOnboardingScreen() {
   const router = useRouter();
   const { setOnboardingCompleted } = useAuth();
 
+  /**
+   * Marks onboarding complete and sends the volunteer to the Profile tab
+   * to set up their availability, preferred routes, and other preferences.
+   */
   const handleComplete = () => {
     setOnboardingCompleted();
     router.replace('/(tabs)/profile');
   };
 
+  /**
+   * Marks onboarding complete and sends the volunteer to the Home tab.
+   * Profile setup can be done later via the tab bar.
+   */
   const handleSkip = () => {
     setOnboardingCompleted();
     router.replace('/(tabs)');
@@ -27,6 +52,7 @@ export default function VolunteerOnboardingScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.content}>
+        {/* Green heart icon represents the volunteer/helper role */}
         <View style={[styles.iconContainer, { backgroundColor: '#4CAF5015' }]}>
           <FontAwesome
             name="heart"
@@ -44,6 +70,7 @@ export default function VolunteerOnboardingScreen() {
       </View>
 
       <View style={styles.footer}>
+        {/* Primary CTA: go to profile to configure availability etc. */}
         <TouchableOpacity
           style={[styles.button, { backgroundColor: tintColor }]}
           onPress={handleComplete}
@@ -54,6 +81,7 @@ export default function VolunteerOnboardingScreen() {
           <FontAwesome name="arrow-right" size={18} color="#fff" />
         </TouchableOpacity>
 
+        {/* Secondary CTA: skip and go to home tab */}
         <TouchableOpacity
           style={styles.skipButton}
           onPress={handleSkip}

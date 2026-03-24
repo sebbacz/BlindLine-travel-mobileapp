@@ -1,3 +1,23 @@
+/**
+ * Language preference onboarding step (step 4 of 4 for travelers).
+ *
+ * This is the final step of traveler onboarding. Selecting a language does two things:
+ * 1. Sets the language preference for matching (stored in vip_profile.preferences.language)
+ * 2. Immediately changes the app's UI language via i18n.changeLanguage()
+ *
+ * The "Complete" button calls OnboardingContext.submitOnboarding() which writes all
+ * collected data to Supabase:
+ * - preferences (visual_impairment, assistance_needs, language) → vip_profile.preferences (jsonb)
+ * - mobility aids → vip_profile.mobility_aids (jsonb)
+ *
+ * After submission, setOnboardingCompleted() is called on AuthContext which causes
+ * the root layout guard to redirect to (tabs) automatically.
+ *
+ * Progress bar shows 100% completion (step 4/4).
+ * Complete button is disabled until a language is selected and while submitting.
+ *
+ * Note: "skip" means no language preference is saved; i18n language stays at device default.
+ */
 import { useState } from 'react';
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
@@ -25,6 +45,10 @@ export default function LanguageScreen() {
     { key: 'skip', label: t('onboarding_language.options.skip'), icon: 'forward' as const },
   ];
 
+  /**
+   * Saves the selected language to context and immediately applies it to the UI.
+   * "skip" is treated as no preference — i18n language is not changed.
+   */
   const handleLanguageSelect = (key: string) => {
     setLanguage(key);
     if (key !== 'skip') {
@@ -32,6 +56,11 @@ export default function LanguageScreen() {
     }
   };
 
+  /**
+   * Submits all collected onboarding data to Supabase.
+   * On success, the root layout guard navigates to (tabs) automatically.
+   * On failure, an error message is shown inline.
+   */
   const handleComplete = async () => {
     if (!selected) return;
     setError(null);
@@ -46,7 +75,7 @@ export default function LanguageScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Progress */}
+      {/* Progress bar — 100% for the final step */}
       <View style={styles.progressContainer}>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '100%', backgroundColor: tintColor }]} />
@@ -57,7 +86,7 @@ export default function LanguageScreen() {
       {/* Question */}
       <Text style={styles.question}>{t('onboarding_language.question')}</Text>
 
-      {/* Options */}
+      {/* Single-select language options — selecting one immediately changes the UI language */}
       <View style={styles.options}>
         {OPTIONS.map((option) => {
           const isSelected = selected === option.key;
@@ -91,10 +120,10 @@ export default function LanguageScreen() {
         })}
       </View>
 
-      {/* Error */}
+      {/* Error message shown when Supabase write fails */}
       {error && <Text style={styles.errorText}>{error}</Text>}
 
-      {/* Complete button */}
+      {/* Complete button — disabled until selection is made and while submitting */}
       <TouchableOpacity
         style={[
           styles.button,

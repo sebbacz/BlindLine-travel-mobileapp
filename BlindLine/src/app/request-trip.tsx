@@ -1,3 +1,28 @@
+/**
+ * Request Trip modal screen — where travelers create a new trip assistance request.
+ *
+ * Form fields:
+ *   - Departure station (from 15 Belgian stations, selected via AccessiblePickerModal)
+ *   - Arrival station (same list, must differ from departure)
+ *   - Departure date (DateTimePicker, must be in the future)
+ *   - Departure time (separate DateTimePicker)
+ *
+ * Favorite stations: on mount, the traveler's past trip history is queried to find
+ * the top 2 most-used departure and arrival stations. These appear as quick-tap badges
+ * above the station dropdowns, saving repeat users from re-selecting common stations.
+ *
+ * Submission: calls `createTripRequest`, which inserts a `trip_request` row with
+ * status=PENDING. The DB trigger `trg_match_on_trip_insert` immediately fires
+ * `create_matches_for_trip` server-side — the client never calls that RPC directly.
+ * After success, redirects to "My Trips" (tabs/two) via Alert OK handler.
+ *
+ * iOS/Android date picker differences:
+ *   - Android: system dismisses picker on selection (`setShowDatePicker(false)`)
+ *   - iOS: spinner stays open until "Done" is tapped (handled with a Done button)
+ *
+ * Accessibility: station droppers use accessibilityLabel reflecting the current value
+ * so screen readers announce the selected station, not just "button".
+ */
 import { useState, useEffect } from 'react';
 import {
   StyleSheet,
@@ -20,7 +45,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '@/lib/supabase';
 import AccessiblePickerModal from '@/components/AccessiblePickerModal';
 
-// Belgian train stations
+// The 15 Belgian stations supported by the app
 const STATIONS = [
   'Brussels-Central',
   'Brussels-Midi',
@@ -48,15 +73,19 @@ export default function RequestTripScreen() {
   const [departureStation, setDepartureStation] = useState('');
   const [arrivalStation, setArrivalStation] = useState('');
   const [departureDate, setDepartureDate] = useState(new Date());
+  // Which station modal is open: 'departure', 'arrival', or null (closed)
   const [stationModal, setStationModal] = useState<'departure' | 'arrival' | null>(null);
 
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Top 2 most-used stations from the user's trip history (for quick selection)
   const [favoriteDepartures, setFavoriteDepartures] = useState<string[]>([]);
   const [favoriteArrivals, setFavoriteArrivals] = useState<string[]>([]);
 
+  // On mount, fetch the user's past trips to build favorite station shortcuts.
+  // Counts occurrences of each station and surfaces the top 2 as badges.
   useEffect(() => {
     const fetchFavoriteStations = async () => {
       if (!user) return;
@@ -75,6 +104,7 @@ export default function RequestTripScreen() {
           arrCount[row.arrival_station] = (arrCount[row.arrival_station] || 0) + 1;
         });
 
+        // Sort by frequency descending, take top 2
         const top2 = (counts: Record<string, number>) =>
           Object.entries(counts)
             .sort((a, b) => b[1] - a[1])
@@ -91,6 +121,11 @@ export default function RequestTripScreen() {
     fetchFavoriteStations();
   }, [user]);
 
+  /**
+   * Validates the form and submits the trip request.
+   * After successful insert, the DB trigger fires automatically on the server.
+   * On success, an alert is shown and the user is redirected to "My Trips".
+   */
   const handleSubmit = async () => {
     if (!user) return;
 
@@ -125,6 +160,7 @@ export default function RequestTripScreen() {
       Alert.alert(
         t('request_trip.alerts.success_title'),
         t('request_trip.alerts.success_msg'),
+        // Navigate to My Trips after user taps OK so they can see the new PENDING trip
         [{ text: 'OK', onPress: () => router.replace('/(tabs)/two') }]
       );
     } catch (err: any) {
@@ -151,18 +187,29 @@ export default function RequestTripScreen() {
     });
   };
 
+  /**
+   * Handles date picker changes, preserving the existing time component.
+   * On Android, the picker auto-dismisses after selection. On iOS, it stays
+   * open until the user taps "Done".
+   */
   const onDateChange = (event: any, selectedDate?: Date) => {
     const currentDate = selectedDate || departureDate;
-    setShowDatePicker(Platform.OS === 'ios');
+    setShowDatePicker(Platform.OS === 'ios'); // iOS: keep open; Android: auto-close
+    // Preserve the time portion from the existing departureDate
     const updated = new Date(currentDate);
     updated.setHours(departureDate.getHours());
     updated.setMinutes(departureDate.getMinutes());
     setDepartureDate(updated);
   };
 
+  /**
+   * Handles time picker changes, preserving the existing date component.
+   * On Android, the picker auto-dismisses after selection.
+   */
   const onTimeChange = (event: any, selectedTime?: Date) => {
     const currentTime = selectedTime || departureDate;
     setShowTimePicker(Platform.OS === 'ios');
+    // Preserve the date portion from the existing departureDate
     const updated = new Date(departureDate);
     updated.setHours(currentTime.getHours());
     updated.setMinutes(currentTime.getMinutes());
@@ -192,7 +239,7 @@ export default function RequestTripScreen() {
 
           {/* Form */}
           <View style={styles.formSection}>
-            {/* Departure Station */}
+            {/* Departure Station — shows favorite badges if the user has trip history */}
             <View style={styles.inputContainer}>
               <View style={styles.stationLabelContainer}>
                 <Text style={styles.inputLabel}>{t('request_trip.labels.departure')}</Text>
@@ -277,7 +324,7 @@ export default function RequestTripScreen() {
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
                   setShowDatePicker(true);
-                  setShowTimePicker(false);
+                  setShowTimePicker(false); // Close time picker when date is opened
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`${t('request_trip.labels.date')}: ${formatDate(departureDate)}`}
@@ -292,9 +339,10 @@ export default function RequestTripScreen() {
                   mode="date"
                   display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                   onChange={onDateChange}
-                  minimumDate={new Date()}
+                  minimumDate={new Date()} // Prevent selecting past dates
                 />
               )}
+              {/* iOS: "Done" button to dismiss the spinner-style date picker */}
               {Platform.OS === 'ios' && showDatePicker && (
                 <TouchableOpacity style={styles.pickerDone} onPress={() => setShowDatePicker(false)} accessibilityRole="button" accessibilityLabel="Done">
                   <Text style={[styles.pickerDoneText, { color: tintColor }]}>Done</Text>
@@ -309,7 +357,7 @@ export default function RequestTripScreen() {
                 style={[styles.inputWrapper, { borderColor: tintColor }]}
                 onPress={() => {
                   setShowTimePicker(true);
-                  setShowDatePicker(false);
+                  setShowDatePicker(false); // Close date picker when time is opened
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`${t('request_trip.labels.time')}: ${formatTime(departureDate)}`}
@@ -327,6 +375,7 @@ export default function RequestTripScreen() {
                   onChange={onTimeChange}
                 />
               )}
+              {/* iOS: "Done" button to dismiss the spinner-style time picker */}
               {Platform.OS === 'ios' && showTimePicker && (
                 <TouchableOpacity style={styles.pickerDone} onPress={() => setShowTimePicker(false)} accessibilityRole="button" accessibilityLabel="Done">
                   <Text style={[styles.pickerDoneText, { color: tintColor }]}>Done</Text>
@@ -334,7 +383,7 @@ export default function RequestTripScreen() {
               )}
             </View>
 
-            {/* Error Message */}
+            {/* Error Message — uses accessibilityRole="alert" so screen readers announce it immediately */}
             {error && (
               <View
                 style={styles.errorContainer}
@@ -366,7 +415,7 @@ export default function RequestTripScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Info Section */}
+          {/* "What happens next" info section — explains the matching and journey flow */}
           <View style={styles.infoSection}>
             <Text style={styles.infoTitle}>{t('request_trip.next_steps.title')}</Text>
             <View style={styles.infoItem}>
@@ -391,7 +440,7 @@ export default function RequestTripScreen() {
         </View>
       </ScrollView>
 
-      {/* Station picker modals */}
+      {/* Station picker modals — rendered outside ScrollView to overlay the screen */}
       <AccessiblePickerModal
         visible={stationModal === 'departure'}
         title={t('request_trip.labels.departure')}
