@@ -424,8 +424,8 @@ export default function ProfileScreen() {
       <View style={styles.container}>
         {/* Avatar & User Info */}
         <View style={styles.headerSection}>
-          <View style={[styles.avatar, { backgroundColor: tintColor }]}>
-            <FontAwesome name="user" size={40} color="#fff" />
+          <View style={[styles.avatar, { backgroundColor: tintColor }]} importantForAccessibility="no-hide-descendants">
+            <FontAwesome name="user" size={40} color="#fff" accessible={false} importantForAccessibility="no" />
           </View>
           <Text style={styles.userEmail}>{user?.email || t('profile.no_email')}</Text>
           <View
@@ -433,11 +433,15 @@ export default function ProfileScreen() {
               styles.userTypeBadge,
               { backgroundColor: isTraveler ? `${tintColor}20` : '#4CAF5020' },
             ]}
+            accessible={true}
+            accessibilityLabel={isTraveler ? t('profile.user_type.traveler') : t('profile.user_type.volunteer')}
           >
             <FontAwesome
               name={isTraveler ? 'eye-slash' : 'heart'}
               size={14}
               color={isTraveler ? tintColor : '#4CAF50'}
+              accessible={false}
+              importantForAccessibility="no"
             />
             <Text style={[styles.userTypeText, { color: isTraveler ? tintColor : '#4CAF50' }]}>
               {isTraveler ? t('profile.user_type.traveler') : t('profile.user_type.volunteer')}

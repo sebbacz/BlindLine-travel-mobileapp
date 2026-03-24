@@ -66,11 +66,14 @@ export default function ReviewModal({
       transparent
       animationType="fade"
       onRequestClose={onClose}
+      accessibilityViewIsModal={true}
     >
       <TouchableOpacity
         style={styles.modalOverlay}
         activeOpacity={1}
         onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close review"
       >
         <View style={styles.modalContent} onStartShouldSetResponder={() => true}>
           <Text style={styles.modalTitle}>{title}</Text>
@@ -81,11 +84,15 @@ export default function ReviewModal({
                 key={star}
                 onPress={() => setRating(star)}
                 style={styles.starButton}
+                accessibilityRole="button"
+                accessibilityLabel={`${star} star${star > 1 ? 's' : ''}`}
+                accessibilityState={{ selected: star === rating }}
               >
                 <FontAwesome
                   name={star <= rating ? 'star' : 'star-o'}
                   size={32}
                   color={star <= rating ? '#FFD700' : '#ccc'}
+                  accessible={false}
                 />
               </TouchableOpacity>
             ))}
@@ -105,6 +112,7 @@ export default function ReviewModal({
             numberOfLines={4}
             value={comment}
             onChangeText={setComment}
+            accessibilityLabel="Review comment, optional"
           />
 
           <View style={styles.modalButtons}>
@@ -112,6 +120,8 @@ export default function ReviewModal({
               style={[styles.button, styles.cancelButton]}
               onPress={onClose}
               disabled={isSubmitting}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
             >
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </TouchableOpacity>
@@ -120,6 +130,8 @@ export default function ReviewModal({
               style={[styles.button, styles.submitButton, { backgroundColor: tintColor }]}
               onPress={handleSubmit}
               disabled={isSubmitting}
+              accessibilityRole="button"
+              accessibilityLabel="Submit review"
             >
               {isSubmitting ? (
                 <ActivityIndicator color="#fff" size="small" />

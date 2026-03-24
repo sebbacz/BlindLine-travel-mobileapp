@@ -179,6 +179,12 @@ export const nl = {
         departure: "Selecteer vertrekstation",
         arrival: "Selecteer aankomststation"
       },
+      dropdown: {
+        close: "Stationslijst sluiten",
+        open_departure: "Vertrekstationslijst openen",
+        open_arrival: "Aankomststationslijst openen",
+        search: "Stations zoeken"
+      },
       validation: {
         error_dep: "Selecteer een vertrekstation",
         error_arr: "Selecteer een aankomststation",
@@ -394,7 +400,9 @@ export const nl = {
       waiting: "Wachten op locatie van de reiziger...",
       last_updated: "Laatste update",
       seconds_ago: "{{count}}s geleden",
-      track_button: "Reiziger volgen"
+      track_button: "Reiziger volgen",
+      view_map: "Kaart bekijken",
+      share_hint: "Schakelt het delen van uw GPS-locatie met uw vrijwilliger in of uit"
     },
     phone_call: {
       call_volunteer: "Vrijwilliger bellen",
