@@ -1,3 +1,19 @@
+/**
+ * Vision onboarding step (step 1 of 4 for travelers).
+ *
+ * Collects the traveler's level of visual impairment:
+ * - completely_blind: no usable vision
+ * - low_vision: some remaining functional vision
+ * - skip: user prefers not to disclose
+ *
+ * The selected value is stored in OnboardingContext as `visualImpairment`
+ * and later written to `vip_profile.preferences.visual_impairment` (jsonb).
+ *
+ * Progress bar shows 25% completion (step 1/4).
+ * Next button is disabled until an option is selected.
+ *
+ * Navigation: Next → (onboarding)/mobility
+ */
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -24,7 +40,7 @@ export default function VisionScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Progress */}
+      {/* Progress bar — 25% for step 1 of 4 */}
       <View style={styles.progressContainer}>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '25%', backgroundColor: tintColor }]} />
@@ -35,7 +51,7 @@ export default function VisionScreen() {
       {/* Question */}
       <Text style={styles.question}>{t('onboarding_vision.question')}</Text>
 
-      {/* Options */}
+      {/* Single-select option cards — tapping sets the selection in OnboardingContext */}
       <View style={styles.options}>
         {OPTIONS.map((option) => {
           const isSelected = selected === option.key;
@@ -69,7 +85,7 @@ export default function VisionScreen() {
         })}
       </View>
 
-      {/* Next button */}
+      {/* Next button — disabled and greyed until a selection is made */}
       <TouchableOpacity
         style={[
           styles.button,

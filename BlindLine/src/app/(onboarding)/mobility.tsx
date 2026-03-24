@@ -1,3 +1,22 @@
+/**
+ * Mobility aids onboarding step (step 2 of 4 for travelers).
+ *
+ * Collects whether the traveler uses mobility aids (yes/no/skip).
+ * This is a simplified binary question — the actual aids are not enumerated here.
+ *
+ * The selected value is stored as a single-element array in OnboardingContext
+ * as `mobilityAids` (e.g., ['yes'] or ['no']).
+ * At submission, it is written to `vip_profile.mobility_aids` (jsonb array).
+ *
+ * Design note: mobilityAids is an array type in context because the data model
+ * supports multiple aids, but this onboarding step only collects a yes/no answer.
+ * The profile screen allows more detailed editing.
+ *
+ * Progress bar shows 50% completion (step 2/4).
+ * Next button is always enabled (mobility is optional to answer).
+ *
+ * Navigation: Next → (onboarding)/assistance
+ */
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -14,6 +33,7 @@ export default function MobilityScreen() {
   const router = useRouter();
   const { data, setMobilityAids } = useOnboarding();
 
+  // Read back the first (and only) element since this is a single-select question
   const selected = data.mobilityAids[0] || '';
 
   const OPTIONS = [
@@ -22,13 +42,17 @@ export default function MobilityScreen() {
     { key: 'skip', label: t('onboarding_mobility.options.skip'), icon: 'forward' as const },
   ];
 
+  /**
+   * Wraps the selection in an array to match the mobilityAids array type in context.
+   * Only one item can be selected at a time on this step.
+   */
   const selectOption = (key: string) => {
     setMobilityAids([key]);
   };
 
   return (
     <View style={styles.container}>
-      {/* Progress */}
+      {/* Progress bar — 50% for step 2 of 4 */}
       <View style={styles.progressContainer}>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '50%', backgroundColor: tintColor }]} />
@@ -40,7 +64,7 @@ export default function MobilityScreen() {
       <Text style={styles.question}>{t('onboarding_mobility.question')}</Text>
       {t('onboarding_mobility.hint') ? <Text style={styles.hint}>{t('onboarding_mobility.hint')}</Text> : null}
 
-      {/* Options */}
+      {/* Single-select radio options — accessibilityRole="radio" signals mutual exclusivity */}
       <View style={styles.options}>
         {OPTIONS.map((option) => {
           const isSelected = selected === option.key;
@@ -82,7 +106,7 @@ export default function MobilityScreen() {
         })}
       </View>
 
-      {/* Next button */}
+      {/* Next button — always enabled, mobility info is optional */}
       <TouchableOpacity
         style={[styles.button, { backgroundColor: tintColor }]}
         onPress={() => router.push('/(onboarding)/assistance')}

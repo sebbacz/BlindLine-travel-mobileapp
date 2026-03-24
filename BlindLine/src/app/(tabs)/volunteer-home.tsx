@@ -1,3 +1,22 @@
+/**
+ * Volunteer Home screen — the legacy manual trip-browsing flow for volunteers.
+ *
+ * This is the SECONDARY matching flow. The primary flow is server-side auto-matching
+ * via the `trg_match_on_trip_insert` DB trigger (client never calls create_matches_for_trip).
+ * This screen allows volunteers to manually browse PENDING trips and offer help directly.
+ *
+ * Key behaviors:
+ * - Availability toggle: controls `volunteer_profile.is_available`. When off, the trip
+ *   list is hidden and the volunteer won't be surfaced in auto-matching.
+ * - Real-time subscription: new trip_request INSERT events are pushed via Supabase channel,
+ *   so the list updates instantly when a new traveler creates a trip.
+ * - "Offer to Help" creates a match and immediately sets the trip to MATCHED (bypasses
+ *   the accept/decline cycle used by the auto-matching flow).
+ * - Redirects travelers away: this screen is volunteer-only.
+ *
+ * Note: the auto-matched flow is handled in volunteer-trips.tsx (Pending Requests section).
+ * This screen handles the older manual browsing flow that is still functional.
+ */
 import { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
@@ -49,11 +68,12 @@ export default function VolunteerHomeScreen() {
   const loadAvailableTrips = useCallback(async () => {
     if (!user) return;
     try {
-      // Load availability status
+      // Load the volunteer's current is_available flag from volunteer_profile
       const availability = await getVolunteerAvailability(user.id);
       setIsAvailable(availability);
 
-      // Load trips only if available
+      // Only query available trips if the volunteer is marked available —
+      // no point fetching trips they can't act on
       if (availability) {
         const trips = await getAvailableTripRequests();
         setAvailableTrips(trips);

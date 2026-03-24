@@ -1,3 +1,19 @@
+/**
+ * Login screen — email/password authentication for existing users.
+ *
+ * Calls AuthContext.signIn() which delegates to Supabase auth. After a
+ * successful sign-in, the onAuthStateChange listener in AuthContext fires,
+ * populates the user profile, and the root layout guard redirects to (tabs).
+ * This screen does NOT call router.replace() — navigation is fully automatic.
+ *
+ * Error handling:
+ * - Maps Supabase error messages to user-friendly translated strings
+ * - "Invalid login credentials" → localized invalid credentials message
+ * - "Email not confirmed" → shown verbatim (Supabase message)
+ * - Unknown errors → generic login failure message
+ *
+ * Navigation: Register link → (auth)/register
+ */
 import { useState } from 'react';
 import {
   StyleSheet,
@@ -27,6 +43,10 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const { signIn, isLoading } = useAuth();
 
+  /**
+   * Attempts sign-in and maps Supabase error messages to translated strings.
+   * Navigation after success is handled by the root layout guard — not here.
+   */
   const handleLogin = async () => {
     if (!email || !password) {
       setError(t('login.errorFillFields'));
@@ -52,6 +72,7 @@ export default function LoginScreen() {
   };
 
   return (
+    // KeyboardAvoidingView ensures form fields stay visible when keyboard appears
     <KeyboardAvoidingView
       style={styles.keyboardView}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -100,7 +121,7 @@ export default function LoginScreen() {
               </View>
             </View>
 
-            {/* Password Input */}
+            {/* Password Input with show/hide toggle */}
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>{t('login.passwordLabel')}</Text>
               <View style={[styles.inputWrapper, { borderColor: tintColor }]}>
@@ -134,7 +155,7 @@ export default function LoginScreen() {
               <Text style={styles.errorText}>{error}</Text>
             )}
 
-            {/* Forgot Password */}
+            {/* Forgot Password — placeholder, not yet implemented */}
             <TouchableOpacity
               style={styles.forgotPassword}
               accessibilityLabel="Forgot password"
@@ -144,7 +165,7 @@ export default function LoginScreen() {
               </Text>
             </TouchableOpacity>
 
-            {/* Login Button */}
+            {/* Login Button — disabled while request is in-flight */}
             <TouchableOpacity
               style={[styles.loginButton, { backgroundColor: tintColor }]}
               onPress={handleLogin}

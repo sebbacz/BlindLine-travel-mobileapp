@@ -1,3 +1,24 @@
+/**
+ * Assistance needs onboarding step (step 3 of 4 for travelers).
+ *
+ * Multi-select: travelers choose which types of assistance they need from volunteers.
+ * Multiple options can be selected simultaneously (checkboxes, not radio buttons).
+ *
+ * Available options:
+ * - finding_platform: help locating the correct platform
+ * - boarding_train: help getting onto the train
+ * - finding_seat: help finding an available seat
+ * - guidance_station: general station navigation guidance
+ * - announcements: help understanding train announcements
+ *
+ * The selected values are stored in OnboardingContext as `assistanceNeeds` (string[])
+ * and written to `vip_profile.preferences.assistance_needs` (jsonb array).
+ *
+ * Progress bar shows 75% completion (step 3/4).
+ * Next button is always enabled — assistance needs are optional.
+ *
+ * Navigation: Next → (onboarding)/language
+ */
 import { StyleSheet, TouchableOpacity } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
@@ -24,6 +45,10 @@ export default function AssistanceScreen() {
     { key: 'announcements', label: t('onboarding_assistance.options.announcements'), icon: 'bullhorn' as const },
   ];
 
+  /**
+   * Toggles an option in the selected array.
+   * If already selected, it is removed; otherwise it is added.
+   */
   const toggleOption = (key: string) => {
     if (selected.includes(key)) {
       setAssistanceNeeds(selected.filter((item) => item !== key));
@@ -34,7 +59,7 @@ export default function AssistanceScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Progress */}
+      {/* Progress bar — 75% for step 3 of 4 */}
       <View style={styles.progressContainer}>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: '75%', backgroundColor: tintColor }]} />
@@ -46,7 +71,7 @@ export default function AssistanceScreen() {
       <Text style={styles.question}>{t('onboarding_assistance.question')}</Text>
       <Text style={styles.hint}>{t('onboarding_assistance.hint')}</Text>
 
-      {/* Options */}
+      {/* Multi-select checkbox options — accessibilityRole="checkbox" signals multi-select */}
       <View style={styles.options}>
         {OPTIONS.map((option) => {
           const isSelected = selected.includes(option.key);
@@ -88,7 +113,7 @@ export default function AssistanceScreen() {
         })}
       </View>
 
-      {/* Next button */}
+      {/* Next button — always enabled; assistance selection is optional */}
       <TouchableOpacity
         style={[styles.button, { backgroundColor: tintColor }]}
         onPress={() => router.push('/(onboarding)/language')}

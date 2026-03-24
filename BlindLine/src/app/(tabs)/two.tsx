@@ -1,3 +1,35 @@
+/**
+ * My Trips screen — the traveler's trip management dashboard (tab "two").
+ *
+ * Displays all of a traveler's trip requests, separated into:
+ * - Upcoming: trips that are PENDING or MATCHED with a future departure time
+ * - Past: trips that are COMPLETED, CANCELED, or have a past departure time
+ *
+ * Features per trip card:
+ * - Route (departure → arrival), date/time, and color-coded status badge
+ * - Volunteer contact info when a match is MATCHED (email + phone)
+ * - "Waiting for volunteer..." indicator when PENDING
+ * - Green "Call Volunteer" button for MATCHED trips (opens native phone dialer)
+ * - "Share My Location" toggle for MATCHED trips — polls GPS every 10s and writes
+ *   to the locations table so the volunteer can track in real-time
+ * - Cancel button for upcoming non-canceled trips
+ * - "Review Volunteer" button on past COMPLETED trips
+ *
+ * Real-time: subscribeToUserTrips() listens for changes to trip_request and matches
+ * filtered by vip_user_id, so the list updates automatically when a volunteer
+ * accepts or declines.
+ *
+ * Location sharing guard: sharingMatchIdRef is a ref (not state) so that the async
+ * GPS callback can synchronously check if sharing is still active without a stale
+ * closure. The interval is cleared on unmount and when the matching trip is no
+ * longer MATCHED.
+ *
+ * No-match alert: if a trip has been PENDING for 10+ minutes without a match,
+ * the user is offered the option to cancel or create a new trip.
+ *
+ * Redirects volunteers away: if a volunteer lands on this screen, they are
+ * redirected to the home tab since this screen is traveler-only.
+ */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
@@ -43,11 +75,20 @@ export default function MyTripsScreen() {
   const [cancelingId, setCancelingId] = useState<string | null>(null);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
   const [selectedTrip, setSelectedTrip] = useState<TripWithMatch | null>(null);
+  // sharingMatchId is the match whose location is currently being shared (null = not sharing)
   const [sharingMatchId, setSharingMatchId] = useState<string | null>(null);
+  // notifiedTripIds tracks which PENDING trips we've already shown the "no match" alert for
   const [notifiedTripIds, setNotifiedTripIds] = useState<Set<string>>(new Set());
+  // intervalRef holds the setInterval handle for GPS polling — cleared on unmount
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // sharingMatchIdRef is a synchronous mirror of sharingMatchId used in async GPS callbacks
+  // to detect if sharing was stopped while an async GPS fetch was in-flight
   const sharingMatchIdRef = useRef<string | null>(null);
 
+  /**
+   * Loads all trips for the current traveler from Supabase.
+   * getTravelerTrips joins matches and volunteer info in a single batch.
+   */
   const loadTrips = useCallback(async () => {
     if (!user) return;
     try {
@@ -65,7 +106,7 @@ export default function MyTripsScreen() {
     loadTrips();
   }, [loadTrips]);
 
-  // Real-time updates for VIP
+  // Real-time updates: re-fetch when any of this traveler's trips or matches change
   useEffect(() => {
     if (!user) return;
     const subscription = subscribeToUserTrips(user.id, loadTrips);
@@ -74,7 +115,11 @@ export default function MyTripsScreen() {
     };
   }, [user, loadTrips]);
 
-  // Logic for no match found after 10 minutes
+  /**
+   * Periodically checks if any PENDING trip has been waiting >10 minutes without a match.
+   * If so, shows an alert offering to cancel or create a new trip.
+   * notifiedTripIds prevents showing the same alert twice for the same trip.
+   */
   useEffect(() => {
     const checkNoMatchFound = () => {
       const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
@@ -134,6 +179,11 @@ export default function MyTripsScreen() {
     loadTrips();
   }, [loadTrips]);
 
+  /**
+   * Submits a review for a completed trip via the submit_review Supabase RPC.
+   * Optimistically updates the local trip list to show the review was submitted
+   * before the server fetch completes.
+   */
   const handleReviewSubmit = async (rating: number, comment: string) => {
     if (!selectedTrip) return;
     try {
@@ -155,6 +205,10 @@ export default function MyTripsScreen() {
     }
   };
 
+  /**
+   * Cancels a trip request after user confirmation.
+   * Sets status to CANCELED and also cancels any active matches.
+   */
   const handleCancelTrip = (trip: TripWithMatch) => {
     Alert.alert(
       t('traveler_trips.alerts.cancel_title'),
@@ -182,7 +236,7 @@ export default function MyTripsScreen() {
     );
   };
 
-  // Stop sharing when the screen unmounts
+  // Clear the GPS polling interval when the screen unmounts to prevent memory leaks
   useEffect(() => {
     return () => {
       sharingMatchIdRef.current = null;
@@ -190,7 +244,11 @@ export default function MyTripsScreen() {
     };
   }, []);
 
-  // Stop sharing if the active match is no longer MATCHED (e.g. trip completed/canceled)
+  /**
+   * Auto-stops location sharing if the active match is no longer in MATCHED status.
+   * This handles cases where the volunteer cancels or completes the trip while
+   * the traveler has the location toggle on.
+   */
   useEffect(() => {
     if (!sharingMatchId) return;
     const stillActive = trips.some(
@@ -204,6 +262,20 @@ export default function MyTripsScreen() {
     }
   }, [trips, sharingMatchId]);
 
+  /**
+   * Enables or disables GPS location sharing for a specific match.
+   *
+   * When enabling:
+   * 1. Requests foreground location permission
+   * 2. Captures the matchId in a ref for use in async callbacks
+   * 3. Calls share() immediately for an instant update, then every 10 seconds
+   *
+   * The ref guard inside share() prevents stale writes: if the user toggles
+   * off while a GPS fetch is in-flight, the write is skipped.
+   *
+   * @param matchId - the match to share location for
+   * @param enable - true to start sharing, false to stop
+   */
   const handleToggleSharing = async (matchId: string, enable: boolean) => {
     if (!user) return;
 
@@ -222,7 +294,7 @@ export default function MyTripsScreen() {
       return;
     }
 
-    // Stop any existing sharing
+    // Stop any existing sharing interval before starting a new one
     if (intervalRef.current) clearInterval(intervalRef.current);
     sharingMatchIdRef.current = matchId;
     setSharingMatchId(matchId);
@@ -244,6 +316,12 @@ export default function MyTripsScreen() {
     intervalRef.current = setInterval(share, 10000);
   };
 
+  /**
+   * Opens the native phone dialer for the volunteer's phone number.
+   * Falls back to an alert if no phone number is on record.
+   *
+   * @param phone - volunteer's phone number string (e.g., "+32 472 000 000")
+   */
   const handleCallVolunteer = (phone: string | undefined) => {
     if (!phone) {
       Alert.alert(t('phone_call.no_phone_title'), t('phone_call.no_phone_msg'));
@@ -252,6 +330,10 @@ export default function MyTripsScreen() {
     Linking.openURL(`tel:${phone}`);
   };
 
+  /**
+   * Formats a UTC ISO timestamp into separate localized date and time strings
+   * using the device's current locale.
+   */
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
     const dateOptions: Intl.DateTimeFormatOptions = {
@@ -269,6 +351,7 @@ export default function MyTripsScreen() {
     };
   };
 
+  /** Maps trip status to a semantic color for the status badge. */
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'MATCHED': return '#4CAF50';
@@ -279,6 +362,7 @@ export default function MyTripsScreen() {
     }
   };
 
+  /** Maps trip status to a FontAwesome icon name for the status badge. */
   const getStatusIcon = (status: string): 'check-circle' | 'clock-o' | 'check' | 'times-circle' | 'circle' => {
     switch (status) {
       case 'MATCHED': return 'check-circle';
@@ -289,7 +373,7 @@ export default function MyTripsScreen() {
     }
   };
 
-  // Separate upcoming and past trips
+  // Separate upcoming and past trips based on status and departure time
   const now = new Date();
   const upcomingTrips = trips.filter(
     (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELED' && t.match?.status !== 'COMPLETED' && new Date(t.departure_time) >= now
@@ -298,10 +382,17 @@ export default function MyTripsScreen() {
     (t) => t.status === 'COMPLETED' || t.status === 'CANCELED' || t.match?.status === 'COMPLETED' || new Date(t.departure_time) < now
   );
 
+  /**
+   * Renders a single trip card with all relevant information and action buttons.
+   *
+   * @param trip - trip data including joined match and volunteer info
+   * @param isUpcoming - true for the upcoming section, false for past
+   */
   const renderTripCard = (trip: TripWithMatch, isUpcoming: boolean) => {
     const { date, time } = formatDateTime(trip.departure_time);
     const statusColor = getStatusColor(trip.status);
     const isCanceling = cancelingId === trip.id;
+    // isActuallyCompleted covers both trip.status COMPLETED and match.status COMPLETED
     const isActuallyCompleted = trip.status === 'COMPLETED' || trip.match?.status === 'COMPLETED';
 
     return (
@@ -353,6 +444,7 @@ export default function MyTripsScreen() {
           </View>
         </View>
 
+        {/* Volunteer info section — shown when a match exists */}
         {trip.match?.volunteer_email ? (
           <View style={styles.volunteerInfo}>
             <View style={styles.volunteerAvatar} importantForAccessibility="no-hide-descendants">
@@ -374,6 +466,7 @@ export default function MyTripsScreen() {
             </View>
           </View>
         ) : trip.status === 'PENDING' ? (
+          // Show waiting indicator while auto-matching algorithm searches for a volunteer
           <View
             style={styles.waitingVolunteer}
             accessible={true}
@@ -384,7 +477,7 @@ export default function MyTripsScreen() {
           </View>
         ) : null}
 
-        {/* Call Volunteer — prominent button for MATCHED upcoming trips */}
+        {/* Call Volunteer — prominent green button, only for MATCHED upcoming trips */}
         {isUpcoming && trip.status === 'MATCHED' && trip.match && (
           <TouchableOpacity
             style={styles.callButton}
@@ -397,19 +490,21 @@ export default function MyTripsScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Location Sharing — only for MATCHED upcoming trips */}
+        {/* Location Sharing — toggle + map button, only for MATCHED upcoming trips */}
         {isUpcoming && trip.status === 'MATCHED' && trip.match && (
           <View style={styles.locationRow}>
             <View style={styles.locationLabelRow}>
               <FontAwesome name="map-marker" size={14} color="#3b82f6" accessible={false} importantForAccessibility="no" />
               <Text style={styles.locationLabel}>{t('location_sharing.share_label')}</Text>
               {sharingMatchId === trip.match.id && (
+                // Green "Active" indicator shown when this trip is currently sharing GPS
                 <View style={styles.activeIndicator}>
                   <Text style={styles.activeText}>{t('location_sharing.sharing_active')}</Text>
                 </View>
               )}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              {/* Map button opens the traveler-location screen for the volunteer to track */}
               <TouchableOpacity
                 onPress={() => router.push({
                   pathname: '/traveler-location',
@@ -435,6 +530,7 @@ export default function MyTripsScreen() {
 
         {/* Action Buttons */}
         <View style={styles.cardActions}>
+          {/* Cancel button — shown for all upcoming non-canceled trips */}
           {isUpcoming && trip.status !== 'CANCELED' && (
             <TouchableOpacity
               style={styles.cancelButton}
@@ -454,9 +550,11 @@ export default function MyTripsScreen() {
             </TouchableOpacity>
           )}
 
+          {/* Review button — shown for past completed trips */}
           {!isUpcoming && isActuallyCompleted && (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {!trip.has_review ? (
+                // First-time review: filled button
                 <TouchableOpacity
                   style={[styles.reviewButton, { backgroundColor: tintColor, flex: 1 }]}
                   onPress={() => {
@@ -472,6 +570,7 @@ export default function MyTripsScreen() {
                   </Text>
                 </TouchableOpacity>
               ) : (
+                // Edit review: outline button
                 <TouchableOpacity
                   style={[styles.reviewButton, { backgroundColor: 'transparent', borderWidth: 1, borderColor: tintColor, flex: 1 }]}
                   onPress={() => {
@@ -494,6 +593,7 @@ export default function MyTripsScreen() {
     );
   };
 
+  // Redirect volunteers away — this is a traveler-only screen
   useEffect(() => {
     if (user?.userType === 'volunteer') {
       router.replace('/(tabs)');
@@ -523,7 +623,7 @@ export default function MyTripsScreen() {
         }
       >
         <View style={styles.container}>
-          {/* New Trip Button */}
+          {/* Quick access button to create a new trip request */}
           <TouchableOpacity
             style={[styles.newTripButton, { backgroundColor: tintColor }]}
             onPress={() => router.push('/request-trip')}
@@ -571,6 +671,7 @@ export default function MyTripsScreen() {
         </View>
       </ScrollView>
 
+      {/* Review modal — rendered outside ScrollView to cover the full screen */}
       <ReviewModal
         isVisible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}

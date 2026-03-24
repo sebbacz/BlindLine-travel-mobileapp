@@ -1,3 +1,20 @@
+/**
+ * Root layout for the BlindLine Expo Router application.
+ *
+ * This file serves as the entry point for the navigation tree. It:
+ * - Loads custom fonts before rendering anything (splash screen stays visible until ready)
+ * - Wraps the entire app in I18nextProvider (outermost) so all screens have access to translations
+ * - Wraps the entire app in AuthProvider so auth state is globally available
+ * - Delegates the actual navigation structure to RootLayoutNav (split to allow hooks inside provider)
+ *
+ * Navigation guard logic lives in RootLayoutNav's useEffect:
+ *   - Unauthenticated users are always redirected to (auth)
+ *   - Authenticated travelers without onboarding go to (onboarding)/welcome
+ *   - Authenticated users with onboarding go to (tabs)
+ *
+ * The I18nextProvider must be the outermost wrapper because AuthProvider and screens
+ * use useTranslation(), which requires the i18n context to already be mounted.
+ */
 import 'react-native-url-polyfill/auto';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
@@ -25,6 +42,12 @@ export const unstable_settings = {
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
+/**
+ * Root layout component: loads fonts and renders providers.
+ *
+ * Fonts must be loaded before the navigation tree mounts, so we return null
+ * while loading. Once fonts are ready, the splash screen is hidden and children render.
+ */
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require('../../assets/fonts/SpaceMono-Regular.ttf'),
@@ -47,6 +70,8 @@ export default function RootLayout() {
   }
 
   return (
+    // I18nextProvider must wrap AuthProvider because AuthProvider's signUp and
+    // other methods may trigger i18n-dependent UI before screens mount.
     <I18nextProvider i18n={i18n}>
       <AuthProvider>
         <RootLayoutNav />
@@ -55,6 +80,16 @@ export default function RootLayout() {
   );
 }
 
+/**
+ * Inner navigation component — separated from RootLayout so it can consume
+ * context hooks (useAuth, useTranslation) that require the providers above.
+ *
+ * Auth-based routing guard:
+ * - This runs whenever isAuthenticated, isLoading, or route segments change.
+ * - We never call router.replace() while isLoading to avoid race conditions.
+ * - Volunteers skip the traveler onboarding flow entirely; they see a single
+ *   volunteer-specific onboarding screen then go to profile.
+ */
 function RootLayoutNav() {
   const { t, i18n: i18nInstance } = useTranslation();
   const colorScheme = useColorScheme();
@@ -62,13 +97,23 @@ function RootLayoutNav() {
   const segments = useSegments();
   const router = useRouter();
 
-  // Sync i18n language with user preference
+  // Sync i18n language with the user's saved preference (set during onboarding or profile).
+  // This runs whenever the user record changes, keeping the language in sync after login.
   useEffect(() => {
     if (user?.preferredLanguage && user.preferredLanguage !== i18nInstance.language) {
       i18nInstance.changeLanguage(user.preferredLanguage);
     }
   }, [user?.preferredLanguage]);
 
+  /**
+   * Navigation guard: redirects users to the appropriate screen based on auth state.
+   *
+   * Rules:
+   * 1. Not logged in + not in (auth) → go to (auth) intro screen
+   * 2. Logged in + still in (auth) → check onboarding completion, then route accordingly
+   * 3. Logged in + in (onboarding) + already completed → skip to tabs or profile
+   * 4. Logged in + not in auth or onboarding + onboarding incomplete → force onboarding
+   */
   useEffect(() => {
     if (isLoading) return;
 
@@ -102,6 +147,7 @@ function RootLayoutNav() {
     }
   }, [isAuthenticated, isLoading, segments, user?.onboardingCompleted, user?.userType]);
 
+  // Render nothing while auth state is initializing to avoid flash of wrong screen.
   if (isLoading) {
     return null;
   }
@@ -109,9 +155,13 @@ function RootLayoutNav() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
+        {/* Pre-login flow: intro → landing → login → register */}
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        {/* Traveler onboarding: welcome → vision → mobility → assistance → language */}
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+        {/* Main app tabs — shown after authentication + onboarding */}
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* Modal screen for travelers to create a new trip request */}
         <Stack.Screen
           name="request-trip"
           options={{
@@ -120,6 +170,7 @@ function RootLayoutNav() {
             headerBackTitle: t('common.return'),
           }}
         />
+        {/* Full-screen map for volunteers to track a VIP's live GPS position */}
         <Stack.Screen
           name="traveler-location"
           options={{
